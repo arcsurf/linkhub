@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %} · {{ integ.name }}{% endblock %}
+{% block content %}
+<h1>{{ integ.name }} <span class="pill {{ state.state }}">{{ state.state | replace('_', ' ') }}</span></h1>
+<p class="muted">{{ integ.description }}</p>
+
+<div class="card">
+  <strong>Cómo configurarlo</strong>
+  <p>{{ integ.setup_notes }}</p>
+  {% if integ.auth_type == 'oauth2' %}
+  <label>URL de callback (redirect URI) para registrar en la app</label>
+  <pre>{{ callback_url }}</pre>
+  {% if integ.oauth.developer_portal %}<p class="muted">Portal de desarrolladores: <a href="{{ integ.oauth.developer_portal }}" target="_blank" rel="noopener" style="color:var(--acc)">{{ integ.oauth.developer_portal }}</a></p>{% endif %}
+  <p class="muted">Permisos que se piden: <code>{{ integ.oauth.scopes | join(', ') }}</code></p>
+  {% endif %}
+</div>
+
+{% if integ.auth_type == 'oauth2' %}
+<h2>1. Credenciales de tu app</h2>
+<div class="card">
+  <form method="post" action="/integrations/{{ integ.id }}/app">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label for="client_id">Client ID / App ID</label>
+    <input id="client_id" name="client_id" value="{{ client_id }}" required autocomplete="off">
+    <label for="client_secret">Client secret / App secret {% if has_secret %}(guardado; dejalo vacío para mantenerlo){% endif %}</label>
+    <input id="client_secret" name="client_secret" type="password" autocomplete="new-password" {% if not has_secret %}required{% endif %}>
+    <p><button type="submit">Guardar</button></p>
+  </form>
+</div>
+<h2>2. Conectar tu cuenta</h2>
+<div class="card">
+  {% if has_secret %}
+  <p>Te lleva a {{ integ.name }} para autorizar el acceso y vuelve acá.</p>
+  <a class="btn" href="/connect/{{ integ.id }}">{{ 'Conectar otra cuenta / reconectar' if state.connected else 'Conectar cuenta' }}</a>
+  {% else %}
+  <p class="muted">Primero guardá las credenciales de la app.</p>
+  {% endif %}
+</div>
+{% else %}
+<h2>Agregar cuenta</h2>
+<div class="card">
+  <form method="post" action="/integrations/{{ integ.id }}/apikey">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    {% for f in integ.api_key_fields %}
+    <label for="{{ f.name }}">{{ f.label }}{% if f.help %} · <span class="muted">{{ f.help }}</span>{% endif %}</label>
+    <input id="{{ f.name }}" name="{{ f.name }}" type="{{ 'password' if f.secret else 'text' }}" autocomplete="off" required>
+    {% endfor %}
+    <p><button type="submit">Verificar y guardar</button></p>
+  </form>
+</div>
+{% endif %}
+
+<h2>Cuentas conectadas</h2>
+<div class="card">
+  {% if connections %}
+  <table>
+    <tr><th>ID</th><th>Cuenta</th><th>Estado</th><th>Predeterminada</th><th></th></tr>
+    {% for c in connections %}
+    <tr>
+      <td>{{ c.id }}</td>
+      <td>{{ c.label or '—' }}</td>
+      <td><span class="pill {{ c.status }}">{{ c.status | replace('_', ' ') }}</span>{% if c.health_reason %}<div class="muted">{{ c.health_reason }}</div>{% endif %}</td>
+      <td>{{ 'sí' if c.is_default else '' }}</td>
+      <td>
+        <form method="post" action="/connections/{{ c.id }}/delete" onsubmit="return confirm('¿Borrar esta conexión y sus credenciales?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <input type="hidden" name="integration_id" value="{{ integ.id }}">
+          <button class="danger" type="submit">Desconectar</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">Todavía no hay cuentas conectadas.</p>
+  {% endif %}
+</div>
+
+<h2>Acciones disponibles</h2>
+<div class="card">
+  <table>
+    <tr><th>Acción</th><th>Tipo</th><th>Descripción</th></tr>
+    {% for a in integ.actions.values() %}
+    <tr><td><code>{{ a.id }}</code></td><td>{{ a.side_effect }}</td><td>{{ a.description }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

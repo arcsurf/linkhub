@@ -1,0 +1,14 @@
+# HTTPS delante de LinkHub.
+#  - LINKHUB_TLS=internal  → certificado de la CA interna de Caddy (LAN; el navegador avisa hasta que confíes en la CA).
+#  - LINKHUB_TLS=tu@mail   → certificado de Let's Encrypt (requiere dominio público apuntando a la VM y puertos 80/443 abiertos).
+{$LINKHUB_HOSTNAME} {
+	tls {$LINKHUB_TLS}
+	encode gzip
+	reverse_proxy linkhub:8080
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+	}
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LinkHub{% block title %}{% endblock %}</title>
+<style>
+  :root { --bg:#0f1318; --panel:#171d24; --line:#263040; --txt:#e6ebf1; --mut:#8b98a9; --acc:#4f8cff; --ok:#2fbf71; --warn:#e8a33d; --err:#ef5a5a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  header { display:flex; align-items:center; gap:18px; padding:14px 28px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header .logo { font-weight:700; font-size:18px; }
+  header .logo span { color:var(--acc); }
+  header nav a { color:var(--mut); text-decoration:none; margin-right:14px; }
+  header nav a:hover { color:var(--txt); }
+  header form { margin-left:auto; }
+  main { max-width:980px; margin:28px auto; padding:0 20px; }
+  h1 { font-size:22px; margin:0 0 18px; }
+  h2 { font-size:17px; margin:26px 0 10px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
+  .grid .card { margin:0; display:flex; flex-direction:column; gap:8px; }
+  .muted { color:var(--mut); font-size:13px; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:600; }
+  .pill.healthy { background:#173b2a; color:var(--ok); }
+  .pill.needs_reauth, .pill.needs_app_credentials { background:#3d2e14; color:var(--warn); }
+  .pill.not_connected { background:#2a2f38; color:var(--mut); }
+  a.btn, button { display:inline-block; background:var(--acc); color:#fff; border:0; border-radius:7px; padding:8px 14px;
+                  font:inherit; font-weight:600; cursor:pointer; text-decoration:none; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--mut); font-weight:500; }
+  button.danger { background:transparent; border:1px solid #5a2a2a; color:var(--err); }
+  input { width:100%; background:#0c1015; color:var(--txt); border:1px solid var(--line); border-radius:7px; padding:9px 11px; font:inherit; }
+  label { display:block; margin:10px 0 4px; font-size:13px; color:var(--mut); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; }
+  pre { background:#0c1015; border:1px solid var(--line); border-radius:8px; padding:12px; overflow:auto; white-space:pre-wrap; word-break:break-all; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mut); font-weight:600; }
+  .flash { padding:10px 14px; border-radius:8px; margin-bottom:16px; }
+  .flash.ok { background:#173b2a; color:#aef0c8; }
+  .flash.error { background:#3d1a1a; color:#ffc2c2; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+{% if request.session.get('auth') %}
+<header>
+  <div class="logo">Link<span>Hub</span></div>
+  <nav><a href="/">Integraciones</a><a href="/executions">Historial</a></nav>
+  <form method="post" action="/logout"><button class="ghost" type="submit">Salir</button></form>
+</header>
+{% endif %}
+<main>
+  {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.msg }}</div>{% endif %}
+  {% block content %}{% endblock %}
+  <p class="muted" style="margin-top:40px">LinkHub v{{ version }} · {{ base_url }}</p>
+</main>
+</body>
+</html>

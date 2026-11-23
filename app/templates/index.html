@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Integraciones</h1>
+<div class="grid">
+  {% for it in items %}
+  <div class="card">
+    <div class="row"><strong>{{ it.name }}</strong><span class="pill {{ it.connection_state }}">{{ it.connection_state | replace('_', ' ') }}</span></div>
+    <div class="muted">{{ it.description }}</div>
+    {% if it.account_label %}<div>{{ it.account_label }}</div>{% endif %}
+    <div class="muted">{{ it.action_count }} acciones · {{ 'OAuth 2.0' if it.auth_type == 'oauth2' else 'API key' }}</div>
+    <div><a class="btn" href="/integrations/{{ it.integration_id }}">{{ 'Administrar' if it.connected else 'Configurar' }}</a></div>
+  </div>
+  {% endfor %}
+</div>
+
+<h2>Conectar Hermes (u otro cliente MCP)</h2>
+<div class="card">
+  <p class="muted">Agregá esto en <code>~/.hermes/config.yaml</code> bajo <code>mcp_servers</code> y reemplazá la clave por tu <code>LINKHUB_API_KEY</code>:</p>
+<pre>mcp_servers:
+  linkhub:
+    url: "{{ mcp_url }}"
+    headers:
+      x-linkhub-api-key: "&lt;LINKHUB_API_KEY&gt;"
+    timeout: 180
+    connect_timeout: 60</pre>
+  <p class="muted">Después, en Hermes: <code>/reload-mcp</code> o abrí una sesión nueva.</p>
+</div>
+{% endblock %}
