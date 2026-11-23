@@ -1,7 +1,6 @@
 # LinkHub
 
-Hub de integraciones **auto-hospedado**: hace lo mismo que [claw-link.dev](https://claw-link.dev), pero
-corriendo en una VM tuya en Proxmox. Expone un **servidor MCP** (streamable HTTP) que Hermes, Claude Code o
+Hub de integraciones **auto-hospedado**: corriendo en una VM tuya en Proxmox. Expone un **servidor MCP** (streamable HTTP) que Hermes, Claude Code o
 cualquier cliente MCP usan para publicar en LinkedIn, Instagram y GitHub. Las credenciales quedan **en tu red**,
 cifradas en disco, y nunca pasan por un tercero.
 
