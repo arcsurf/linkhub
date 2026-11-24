@@ -15,7 +15,8 @@ from sqlalchemy import Engine, and_, delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from ..crypto import Cipher, hash_api_key
-from .tables import api_keys, connections, executions, login_attempts, oauth_states, provider_apps, tenants
+from .tables import (api_keys, connections, executions, integration_events, login_attempts, oauth_states,
+                     provider_apps, tenants)
 
 STATE_TTL_SECONDS = 600
 
@@ -206,6 +207,12 @@ class Repository:
                                                   code_verifier=code_verifier, created_at=now))
         return state
 
+    def peek_oauth_state(self, state: str) -> dict[str, Any] | None:
+        """Lee un state sin consumirlo (para saber a qué integración y tenant registrar un error)."""
+        with self.engine.connect() as c:
+            row = c.execute(select(oauth_states).where(oauth_states.c.state == state)).mappings().first()
+        return {"tenant_id": row["tenant_id"], "integration": row["integration"]} if row else None
+
     def pop_oauth_state(self, state: str) -> dict[str, Any] | None:
         with self.engine.begin() as c:
             row = c.execute(select(oauth_states).where(oauth_states.c.state == state)).mappings().first()
@@ -218,6 +225,21 @@ class Repository:
             return None
         return {"tenant_id": row["tenant_id"], "integration": row["integration"],
                 "code_verifier": row["code_verifier"]}
+
+    # ------------------------------------------------------------------ último evento OAuth (diagnóstico)
+    def set_event(self, tenant_id: str, integration: str, kind: str, message: str) -> None:
+        values = dict(kind=kind[:64], message=message[:2000], at=time.time())
+        where = and_(integration_events.c.tenant_id == tenant_id, integration_events.c.integration == integration)
+        with self.engine.begin() as c:
+            if c.execute(update(integration_events).where(where).values(**values)).rowcount == 0:
+                c.execute(insert(integration_events).values(tenant_id=tenant_id, integration=integration, **values))
+
+    def get_event(self, tenant_id: str, integration: str) -> dict[str, Any] | None:
+        with self.engine.connect() as c:
+            row = c.execute(select(integration_events.c.kind, integration_events.c.message, integration_events.c.at)
+                            .where(and_(integration_events.c.tenant_id == tenant_id,
+                                        integration_events.c.integration == integration))).mappings().first()
+        return dict(row) if row else None
 
     # ------------------------------------------------------------------ ejecuciones
     def find_execution_by_idempotency(self, tenant_id: str, integration: str, action: str,

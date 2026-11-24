@@ -115,6 +115,11 @@ def test_migrates_v1_database_keeping_connections(tmp_path):
                      {"c": cipher.encrypt({"access_token": "li"}), "t": now})
         conn.execute(text("insert into executions(id,integration,action,idempotency_key,status,started_at) "
                           "values ('e1','linkedin','create_linked_in_post','k1','succeeded',:t)"), {"t": now})
+        # tabla que LinkHub 1.0.3 creaba por fuera de Alembic
+        conn.execute(text("create table integration_events (integration text primary key, kind text not null, "
+                          "message text not null, at real not null)"))
+        conn.execute(text("insert into integration_events values ('linkedin','connected','Conectado: Ariel',:t)"),
+                     {"t": now})
         conn.execute(text("drop table alembic_version"))
 
     settings = Settings(data_dir=tmp_path, secret_keys=(key,), api_key="k", admin_password="p",
@@ -126,7 +131,8 @@ def test_migrates_v1_database_keeping_connections(tmp_path):
     assert hub.repo.find_execution_by_idempotency(DEFAULT_TENANT, "linkedin", "create_linked_in_post", "k1")
     assert hub.connection_state(hub._integration("linkedin"))["state"] == "healthy"
     with hub.repo.engine.connect() as c:
-        assert c.execute(text("select version_num from alembic_version")).scalar_one() == "0002"
+        assert c.execute(text("select version_num from alembic_version")).scalar_one() == "0003"
+    assert hub.connection_state(hub._integration("linkedin"))["last_oauth_event"]["message"] == "Conectado: Ariel"
 
 
 def test_migration_downgrade_roundtrip(tmp_path):

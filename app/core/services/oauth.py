@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
+import logging
 import secrets
 from typing import Any
 from urllib.parse import urlencode
@@ -23,6 +25,9 @@ from ..registry import Registry
 from ..tenancy import current_tenant, use_tenant
 from .connections import ConnectionService
 from .provider_apps import ProviderApps
+
+
+log = logging.getLogger("linkhub")
 
 
 def _pkce_pair() -> tuple[str, str]:
@@ -76,10 +81,37 @@ class OAuthService:
             params.update(code_challenge=challenge, code_challenge_method="S256")
         return f"{prov.authorize_url}?{urlencode(params)}"
 
+    # ------------------------------------------------------------------ diagnóstico
+    def record_event(self, key: str, kind: str, message: str, tenant_id: str | None = None) -> None:
+        """Guarda el último intento de conexión de una integración (o de un proveedor, si no se sabe cuál)."""
+        (log.info if kind == "connected" else log.warning)("OAuth %s %s: %s", key, kind, message)
+        self.repo.set_event(tenant_id or current_tenant(), key, kind, message)
+
+    def scope_hint(self, integ: Integration | None) -> str:
+        if not integ:
+            return ""
+        return (f". La app no tiene habilitados todos los permisos que pide LinkHub "
+                f"({', '.join(self.registry.scopes_for(integ))}). {integ.setup_notes}").rstrip()
+
     async def callback(self, provider_id: str, code: str, state: str) -> dict[str, Any]:
+        saved = self.repo.peek_oauth_state(state) if state else None
+        key = (saved or {}).get("integration") or provider_id
+        try:
+            res = await self._callback(provider_id, code, state)
+        except HubError as exc:
+            detail = json.dumps(exc.details, ensure_ascii=False, default=str)[:1500]
+            self.record_event(key, exc.code, f"{exc.message} {detail}".strip(),
+                              tenant_id=(saved or {}).get("tenant_id"))
+            raise
+        self.record_event(res["integration_id"], "connected", f"Conectado: {res['account_label']}",
+                          tenant_id=res["tenant_id"])
+        return res
+
+    async def _callback(self, provider_id: str, code: str, state: str) -> dict[str, Any]:
         saved = self.repo.pop_oauth_state(state)
         if not saved:
-            raise HubError("invalid_state", "El enlace de autorización venció o no es válido; empezá de nuevo")
+            raise HubError("invalid_state", "El enlace de autorización venció, ya se usó o no es válido; empezá de "
+                                            "nuevo desde 'Conectar' en el panel")
         integ = self.registry.get(saved["integration"])
         if not integ or integ.provider != provider_id:
             raise HubError("invalid_state", "La autorización no corresponde a este proveedor; empezá de nuevo")
