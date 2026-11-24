@@ -1,16 +1,16 @@
-"""Configuración: estado de las apps OAuth de la plataforma (solo lectura).
+"""Configuración: apps OAuth por proveedor (una vez por Google, Microsoft, LinkedIn…).
 
-Las credenciales de las apps (client_id / client_secret) NO se cargan desde el panel: las define quien opera LinkHub
-con variables de entorno (LINKHUB_<PROVEEDOR>_CLIENT_ID / _CLIENT_SECRET) o con el gestor de secretos de la nube.
+Se cargan desde el panel (cifradas en la base) o por variables de entorno, que tienen prioridad.
+El client secret nunca se vuelve a mostrar: para cambiarlo se escribe uno nuevo.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
-from fastapi.responses import Response
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import RedirectResponse, Response
 
 from ...core.config import provider_env_names
-from ..deps import hub, render, require_login
+from ..deps import flash, hub, render, require_csrf, require_login
 
 router = APIRouter()
 
@@ -32,5 +32,36 @@ async def provider_page(request: Request, provider_id: str):
     if not prov:
         return Response("No existe ese proveedor", status_code=404)
     return render(request, "provider.html", active="settings", p=prov, source=h.apps.source(prov.id),
-                  env_names=provider_env_names(prov.id), callback_url=h.callback_url(prov.id),
-                  integrations=h.registry.integrations_of(prov.id))
+                  client_id=h.apps.client_id(prov.id), env_names=provider_env_names(prov.id),
+                  callback_url=h.callback_url(prov.id), integrations=h.registry.integrations_of(prov.id),
+                  after=request.session.get("after_provider"))
+
+
+@router.post("/settings/providers/{provider_id}")
+async def save_provider(request: Request, provider_id: str, client_id: str = Form(""),
+                        client_secret: str = Form(""), csrf_token: str = Form("")):
+    require_csrf(request, csrf_token)
+    h = hub(request)
+    if provider_id not in h.registry.providers:
+        return Response("No existe ese proveedor", status_code=404)
+    if h.apps.source(provider_id) == "env":
+        flash(request, "error", "Este proveedor está definido por variables de entorno en el servidor")
+        return RedirectResponse(f"/settings/providers/{provider_id}", status_code=303)
+    current = h.apps.get(provider_id)
+    secret = client_secret.strip() or (current[1] if current else "")
+    if not client_id.strip() or not secret:
+        flash(request, "error", "Client ID y Client secret son obligatorios")
+        return RedirectResponse(f"/settings/providers/{provider_id}", status_code=303)
+    h.apps.save(provider_id, client_id.strip(), secret)
+    flash(request, "ok", f"App de {h.registry.providers[provider_id].name} guardada (cifrada). Ya podés conectar cuentas.")
+    after = request.session.pop("after_provider", None)
+    return RedirectResponse(after or f"/settings/providers/{provider_id}", status_code=303)
+
+
+@router.post("/settings/providers/{provider_id}/delete")
+async def delete_provider(request: Request, provider_id: str, csrf_token: str = Form("")):
+    require_csrf(request, csrf_token)
+    if hub(request).apps.delete(provider_id):
+        flash(request, "ok", "Credenciales de la app borradas. Las cuentas ya conectadas siguen funcionando "
+                              "hasta que haya que renovar su token.")
+    return RedirectResponse("/settings", status_code=303)

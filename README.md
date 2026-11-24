@@ -17,7 +17,8 @@ varias réplicas sin estado y multi-tenant desde el modelo de datos.
     cada app.
   - **Instalar**: configuración para Hermes y Claude Code, y gestión de API keys.
   - **Registros**: historial de ejecuciones con filtros.
-  - **Configuración**: estado de las apps OAuth de la plataforma (solo lectura).
+  - **Datos públicos**: conectores que no requieren cuenta (clima, Wikipedia, cotizaciones, papers…).
+  - **Configuración**: las apps OAuth de cada proveedor (client ID y secret, cifrados).
 - **Seguridad**:
   - Las credenciales se cifran con Fernet y se pueden rotar las claves.
   - Las API keys se guardan hasheadas.
@@ -55,40 +56,60 @@ En el panel también aparecen, como **Pronto**, otras apps del catálogo (Slides
 Notion, Slack…). Se listan en `app/integrations/_catalog.py`. Para sumar una, seguí
 [docs/agregar-integracion.md](docs/agregar-integracion.md).
 
-## Conectar una app: solo iniciar sesión
+## Configurar y conectar apps
 
-Para el usuario, conectar una app es tocar **+** en **Conexiones**. LinkHub lo manda a la página de inicio de sesión
-del proveedor (Google, Microsoft, LinkedIn…), autoriza ahí y vuelve con la cuenta conectada. LinkHub nunca ve la
-contraseña, y en el panel **no se escriben credenciales**: ni client secrets, ni API keys, ni tokens.
+1. **Configurar el proveedor, una sola vez.** En **Configuración → <proveedor>** el panel muestra la redirect URI
+   para registrar, los pasos en el portal del proveedor y el formulario para el Client ID y el Client secret. Se
+   guardan cifrados y el secret no se vuelve a mostrar. Una app de Google alcanza para Gmail, Drive, Calendar, Sheets,
+   Docs, Tasks y YouTube; una de Microsoft, para Outlook, OneDrive, Excel y To Do.
+2. **Conectar una cuenta.** En **Conexiones** tocá **+**: LinkHub te manda a la página de inicio de sesión del
+   proveedor, autorizás y volvés con la cuenta conectada. LinkHub nunca ve tu contraseña. Si el proveedor todavía no
+   está configurado, el **+** te lleva primero a configurarlo y después vuelve a la app.
 
-Para que eso funcione, quien opera LinkHub registra **una vez** una app OAuth por proveedor, y le pasa sus
-credenciales al servidor con variables de entorno. Con una sola app de Google Cloud alcanza para Gmail, Drive,
-Calendar, Sheets, Docs, Tasks y YouTube. Es lo mismo que hace ClawLink con sus propias apps; acá las apps son tuyas.
+En la nube (o si preferís no guardarlas en la base) también se pueden definir como variables de entorno o secretos:
+`LINKHUB_<PROVEEDOR>_CLIENT_ID` y `LINKHUB_<PROVEEDOR>_CLIENT_SECRET` (o `_CLIENT_SECRET_FILE`). Si están definidas,
+tienen prioridad y el panel las muestra como "Definida en el servidor".
 
-```bash
-# .env (VM) o gestor de secretos (nube)
-LINKHUB_GOOGLE_CLIENT_ID=...
-LINKHUB_GOOGLE_CLIENT_SECRET=...           # o LINKHUB_GOOGLE_CLIENT_SECRET_FILE=/run/secrets/google
-```
+| Proveedor | Portal | A tener en cuenta |
+|---|---|---|
+| Google | console.cloud.google.com | Habilitá cada API. **Publicá la app** ("En producción"): en modo prueba los permisos vencen a los 7 días. |
+| Microsoft | entra.microsoft.com | Cuentas "de cualquier directorio y personales". El secreto de cliente vence según lo que elijas. |
+| Meta | developers.facebook.com | Facebook solo permite publicar en **Páginas**, no en perfiles personales. |
+| Instagram | developers.facebook.com | La cuenta tiene que ser profesional. Las imágenes tienen que estar en una URL pública HTTPS. |
+| LinkedIn | linkedin.com/developers/apps | Productos *Sign In with LinkedIn using OpenID Connect* y *Share on LinkedIn*. |
+| X | developer.x.com | OAuth 2.0, tipo Web App, permisos Read and write. El plan Free tiene un cupo mensual bajo. |
+| Reddit | reddit.com/prefs/apps | Tipo "web app". |
+| Pinterest | developers.pinterest.com | Con "Trial access" solo se publica en el sandbox. |
+| GitHub | github.com/settings/developers | OAuth App. |
+| Postiz | Postiz → Settings → Developers | Instancia propia: `LINKHUB_POSTIZ_FRONTEND_URL` y `LINKHUB_POSTIZ_API_URL`. |
 
-**Configuración → <proveedor>** muestra la redirect URI para registrar, los nombres exactos de las variables y los
-pasos en el portal del proveedor. Las apps sin proveedor configurado aparecen como "No disponible".
+La redirect URI (`<LINKHUB_BASE_URL>/oauth/callback/<proveedor>`) solo tiene que ser accesible **desde el navegador**,
+no desde internet. Meta exige HTTPS: para eso está Caddy con su CA interna.
 
-| Proveedor | Variables | Portal | A tener en cuenta |
-|---|---|---|---|
-| Google | `LINKHUB_GOOGLE_*` | console.cloud.google.com | Habilitá cada API. **Publicá la app** ("En producción"): en modo prueba los permisos vencen a los 7 días. |
-| Microsoft | `LINKHUB_MICROSOFT_*` | entra.microsoft.com | Cuentas "de cualquier directorio y personales". El secreto de cliente vence según lo que elijas. |
-| Meta | `LINKHUB_META_*` | developers.facebook.com | Facebook solo permite publicar en **Páginas**, no en perfiles personales. |
-| Instagram | `LINKHUB_INSTAGRAM_*` | developers.facebook.com | La cuenta tiene que ser profesional. Las imágenes tienen que estar en una URL pública HTTPS. |
-| LinkedIn | `LINKHUB_LINKEDIN_*` | linkedin.com/developers/apps | Productos *Sign In with LinkedIn using OpenID Connect* y *Share on LinkedIn*. |
-| X | `LINKHUB_X_*` | developer.x.com | OAuth 2.0, tipo Web App, permisos Read and write. El plan Free tiene un cupo mensual bajo. |
-| Reddit | `LINKHUB_REDDIT_*` | reddit.com/prefs/apps | Tipo "web app". |
-| Pinterest | `LINKHUB_PINTEREST_*` | developers.pinterest.com | Con "Trial access" solo se publica en el sandbox. |
-| GitHub | `LINKHUB_GITHUB_*` | github.com/settings/developers | OAuth App. |
-| Postiz | `LINKHUB_POSTIZ_*` | Postiz → Settings → Developers | Instancia propia: `LINKHUB_POSTIZ_FRONTEND_URL` y `LINKHUB_POSTIZ_API_URL`. |
+## Datos públicos
 
-La redirect URI (`<LINKHUB_BASE_URL>/oauth/callback/<proveedor>`) solo tiene que ser accesible **desde el navegador**
-del usuario, no desde internet. Meta exige HTTPS: para eso está Caddy con su CA interna.
+Conectores que consultan información pública: **no se conectan ni se configuran**. Hermes los usa directo con
+`linkhub_execute`. Son solo de lectura, usan un User-Agent identificable y cachean unos minutos para respetar las
+cuotas gratuitas de cada API.
+
+| Conector | Qué hace |
+|---|---|
+| Wikipedia | Buscar artículos, resumen y texto completo (cualquier idioma) |
+| Open-Meteo | Clima actual y pronóstico de hasta 16 días por ciudad o coordenadas |
+| OpenStreetMap | Buscar direcciones y lugares; dirección de unas coordenadas |
+| Banco Mundial | Datos de países e indicadores: población, PBI, inflación, desempleo… |
+| Feriados | Feriados nacionales de más de 100 países |
+| Dólar Argentina | Oficial, blue, MEP, CCL, tarjeta, mayorista y cripto (dolarapi.com) |
+| Frankfurter | Tipos de cambio del BCE y conversión de monedas |
+| CoinGecko | Precios de criptomonedas (solo consulta) |
+| Hacker News | Portada, búsqueda y comentarios |
+| Bluesky (público) | Perfiles y posts públicos |
+| RSS / Atom | Últimas entradas de cualquier feed (bloquea direcciones de la red interna) |
+| arXiv | Buscar papers y leer sus resúmenes |
+| Open Library | Libros por título, autor o ISBN |
+| GitHub (público) | Buscar repos públicos, datos y README |
+| npm / PyPI | Versión, dependencias y descargas de paquetes |
+| Stack Overflow | Buscar preguntas y leer las respuestas más votadas |
 
 ## Instalación en Proxmox
 
@@ -145,10 +166,9 @@ En la máquina de Hermes también hay que confiar en la CA de Caddy (`linkhub-ca
 v2 migra la base sola al arrancar y conserva las cuentas conectadas, el historial y la API key. Las redirect URI de
 LinkedIn e Instagram no cambian, y Hermes no necesita ningún cambio.
 
-Las credenciales de las apps de LinkedIn e Instagram que cargaste desde el panel en v1 siguen funcionando
-(Configuración las muestra como "Configurada (v1)"). Cuando puedas, pasalas a `.env`
-(`LINKHUB_LINKEDIN_CLIENT_ID` / `_CLIENT_SECRET`), que tienen prioridad. Las conexiones de GitHub hechas con
-token personal también siguen andando; las nuevas se hacen por OAuth.
+Las apps de LinkedIn e Instagram que cargaste desde el panel en v1 siguen configuradas y se editan desde
+**Configuración**. Las conexiones de GitHub hechas con token personal también siguen andando; las nuevas se hacen
+por OAuth.
 
 ```bash
 cd /opt/linkhub
@@ -189,7 +209,8 @@ Más detalle en [docs/agregar-integracion.md](docs/agregar-integracion.md).
 3. **Réplicas**: tantas como quieras detrás de un balanceador. Health checks: `/healthz` (vida) y `/readyz` (base).
 4. **Secretos**: `LINKHUB_SECRET_KEY(S)`, `LINKHUB_API_KEY`, `LINKHUB_ADMIN_PASSWORD` y las apps OAuth
    (`LINKHUB_<PROVEEDOR>_CLIENT_ID` / `_CLIENT_SECRET`, o `_CLIENT_SECRET_FILE`) desde el gestor de secretos de la
-   nube. Las apps OAuth son de la plataforma: todos los tenants las comparten y cada usuario solo inicia sesión.
+   nube, o desde el panel. Las apps OAuth son de la plataforma: todos los tenants las comparten y cada usuario solo
+   inicia sesión.
    Rotación de la clave de cifrado: `LINKHUB_SECRET_KEYS=<nueva>,<vieja>`.
 5. **Logs**: `LINKHUB_LOG_FORMAT=json`. Incluyen tenant, integración y execution_id, nunca tokens.
 6. **URL pública**: `LINKHUB_BASE_URL=https://tu-dominio`. Actualizá las redirect URI en cada proveedor.

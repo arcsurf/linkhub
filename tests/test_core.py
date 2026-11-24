@@ -156,7 +156,7 @@ def test_provider_apps_come_from_environment(tmp_path):
         load_provider_apps({"LINKHUB_GITHUB_CLIENT_ID": "sin-secret"})
 
 
-def test_env_provider_apps_are_platform_wide_and_win_over_legacy(tmp_path):
+def test_env_provider_apps_are_platform_wide_and_win_over_panel(tmp_path):
     from dataclasses import replace
     settings = Settings(data_dir=tmp_path, secret_keys=(Fernet.generate_key().decode(),), api_key="k",
                         admin_password="p", base_url="https://linkhub.test",
@@ -165,7 +165,9 @@ def test_env_provider_apps_are_platform_wide_and_win_over_legacy(tmp_path):
     hub.repo.set_provider_app(DEFAULT_TENANT, "google", "legacy-id", "legacy-secret")
     hub.repo.set_provider_app(DEFAULT_TENANT, "linkedin", "li-legacy", "s")
     assert hub.apps.get("google") == ("env-id", "env-secret") and hub.apps.source("google") == "env"
-    assert hub.apps.source("linkedin") == "legacy" and hub.apps.source("x") is None
+    assert hub.apps.source("linkedin") == "panel" and hub.apps.source("x") is None
+    with pytest.raises(ValueError):
+        hub.apps.save("google", "otro", "otro")  # lo define el entorno: no se pisa desde el panel
     with use_tenant("acme"):
         assert hub.connection_state(hub._integration("gmail"))["state"] == "not_connected"
         assert "client_id=env-id" in hub.oauth_start_url("gmail")
