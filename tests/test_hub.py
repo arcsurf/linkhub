@@ -4,7 +4,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from app.hub import HubError
+from app.core.errors import HubError
+from app.core.tenancy import DEFAULT_TENANT as T
 from app.integrations.linkedin import to_little_text
 
 pytestmark = pytest.mark.anyio
@@ -16,10 +17,12 @@ def anyio_backend():
 
 
 def test_credentials_are_encrypted_at_rest(hub, settings):
-    hub.store.add_connection("github", {"token": "ghp_supersecret"}, "@x")
-    raw = settings.db_path.read_bytes()
-    assert b"ghp_supersecret" not in raw
-    assert hub.store.get_connection("github")["credentials"]["token"] == "ghp_supersecret"
+    hub.repo.add_connection(T, "github", {"token": "ghp_supersecret"}, "@x")
+    from sqlalchemy import text
+    with hub.repo.engine.connect() as c:
+        raw = " ".join(c.execute(text("select credentials_enc from connections")).scalars())
+    assert "ghp_supersecret" not in raw
+    assert hub.repo.get_connection(T, "github")["credentials"]["token"] == "ghp_supersecret"
 
 
 def test_little_text_escapes_and_hashtags():
@@ -29,7 +32,7 @@ def test_little_text_escapes_and_hashtags():
 
 
 async def test_linkedin_oauth_flow_and_post(hub, fake):
-    hub.store.set_oauth_app("linkedin", "cid", "csecret")
+    hub.repo.set_provider_app(T, "linkedin", "cid", "csecret")
     url = hub.oauth_start_url("linkedin")
     q = parse_qs(urlparse(url).query)
     assert q["redirect_uri"] == ["https://linkhub.test/oauth/callback/linkedin"]
@@ -77,28 +80,28 @@ async def test_linkedin_oauth_flow_and_post(hub, fake):
 
 
 async def test_linkedin_rejects_placeholder_author(hub):
-    hub.store.add_connection("linkedin", {"access_token": "li-token"}, "x")
+    hub.repo.add_connection(T, "linkedin", {"access_token": "li-token"}, "x")
     with pytest.raises(HubError) as e:
         await hub.execute("linkedin", "create_linked_in_post", {"author": "urn:li:person:me", "commentary": "x"}, confirm=True)
     assert e.value.code == "action_failed"
 
 
 async def test_expired_token_marks_needs_reauth(hub):
-    cid = hub.store.add_connection("linkedin", {"access_token": "otro"}, "x")
+    cid = hub.repo.add_connection(T, "linkedin", {"access_token": "otro"}, "x")
     with pytest.raises(HubError) as e:
         await hub.execute("linkedin", "get_my_info", {})
     assert e.value.code == "needs_reauth"
-    assert hub.store.get_connection("linkedin", cid)["status"] == "needs_reauth"
+    assert hub.repo.get_connection(T, "linkedin", cid)["status"] == "needs_reauth"
 
 
 async def test_instagram_oauth_long_lived_and_publish(hub, fake):
-    hub.store.set_oauth_app("instagram", "igapp", "igsecret")
+    hub.repo.set_provider_app(T, "instagram", "igapp", "igsecret")
     url = hub.oauth_start_url("instagram")
     q = parse_qs(urlparse(url).query)
     assert q["scope"] == ["instagram_business_basic,instagram_business_content_publish"]
     res = await hub.oauth_callback("instagram", "any", q["state"][0])
     assert res["account_label"] == "@arisurfing (MEDIA_CREATOR)"
-    conn = hub.store.get_connection("instagram")
+    conn = hub.repo.get_connection(T, "instagram")
     assert conn["credentials"]["access_token"] == "ig-long"
     assert conn["credentials"]["user_id"] == "1789"
 
@@ -112,36 +115,33 @@ async def test_instagram_oauth_long_lived_and_publish(hub, fake):
 
 
 async def test_instagram_token_refresh_before_expiry(hub, fake):
-    hub.store.set_oauth_app("instagram", "igapp", "igsecret")
-    hub.store.add_connection("instagram", {"access_token": "ig-long", "user_id": "1789",
+    hub.repo.set_provider_app(T, "instagram", "igapp", "igsecret")
+    hub.repo.add_connection(T, "instagram", {"access_token": "ig-long", "user_id": "1789",
                                            "expires_at": time.time() + 3600}, "@a")
     await hub.execute("instagram", "get_user_info", {})
-    assert hub.store.get_connection("instagram")["credentials"]["access_token"] == "ig-refreshed"
+    assert hub.repo.get_connection(T, "instagram")["credentials"]["access_token"] == "ig-refreshed"
 
 
 async def test_instagram_caption_limit(hub):
-    hub.store.add_connection("instagram", {"access_token": "t", "user_id": "1789"}, "@a")
+    hub.repo.add_connection(T, "instagram", {"access_token": "t", "user_id": "1789"}, "@a")
     with pytest.raises(HubError) as e:
         await hub.execute("instagram", "post_ig_user_media",
                           {"image_url": "https://img.example.com/a.jpg", "caption": "x" * 2201}, confirm=True)
     assert "2200" in e.value.message
 
 
-async def test_github_api_key_connection(hub):
-    with pytest.raises(HubError) as e:
-        await hub.add_api_key_connection("github", {"token": "ghp_bad"})
-    assert e.value.code == "credentials_rejected"
-    res = await hub.add_api_key_connection("github", {"token": "ghp_good"})
-    assert res["account_label"] == "@arcsurf"
+async def test_github_oauth_and_legacy_token(hub):
+    # conexiones viejas hechas con token personal siguen funcionando
+    hub.repo.add_connection(T, "github", {"token": "ghp_good"}, "@arcsurf")
     out = await hub.execute("github", "create_issue", {"repo": "arcsurf/x", "title": "t"}, confirm=True)
     assert out["output"]["number"] == 7
-    ex = hub.get_execution(out["execution_id"])
-    assert ex["status"] == "succeeded"
+    assert hub.get_execution(out["execution_id"])["status"] == "succeeded"
+    assert hub._integration("github").auth_type == "oauth2"
 
 
 def test_catalog(hub):
     names = {i["integration_id"] for i in hub.list_integrations()["items"]}
-    assert names == {"linkedin", "instagram", "github"}
+    assert {"linkedin", "instagram", "github"} <= names
     act = hub.get_action("linkedin", "create_linked_in_post")
     assert act["requires_confirmation"] and act["input_summary"]["required"] == ["author", "commentary"]
     assert hub.search("instagram publish")["items"][0]["integration_id"] == "instagram"

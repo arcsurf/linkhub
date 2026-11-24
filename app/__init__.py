@@ -1,3 +1,3 @@
 """LinkHub: hub de integraciones MCP auto-hospedado."""
 
-__version__ = "1.0.3"
+__version__ = "2.0.0"
