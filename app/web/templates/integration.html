@@ -36,18 +36,26 @@
       {% endif %}
     </div>
 
+    {% if state.last_oauth_event %}
+    <div class="flash {{ 'ok' if state.last_oauth_event.kind == 'connected' else 'error' }}">
+      <div>Último intento de conexión · {{ state.last_oauth_event.at_utc }} UTC · <code>{{ state.last_oauth_event.kind }}</code><br>
+      <span class="small">{{ state.last_oauth_event.message }}</span></div>
+    </div>
+    {% endif %}
+
     <h2>Cuentas conectadas</h2>
     <div class="panel flush">
       {% if connections %}
       <div class="table-scroll"><table>
-        <tr><th>Cuenta</th><th>Estado</th><th>Actualizada</th><th></th></tr>
+        <tr><th>Cuenta</th><th>Estado</th><th>Token vence</th><th></th></tr>
         {% for c in connections %}
+        {% set ex = (state.connections | selectattr('id', 'equalto', c.id) | first) %}
         <tr>
           <td><strong>{{ c.label or 'Cuenta #' ~ c.id }}</strong>{% if c.is_default %} <span class="badge accent">Predeterminada</span>{% endif %}
             <div class="muted small">connection_id {{ c.id }}</div></td>
           <td>{% if c.status == 'healthy' %}<span class="badge ok">OK</span>{% else %}<span class="badge warn">{{ c.status | replace('_', ' ') }}</span>{% endif %}
             {% if c.health_reason %}<div class="muted small">{{ c.health_reason }}</div>{% endif %}</td>
-          <td class="muted">{{ c.updated_at | ago }}</td>
+          <td>{% if ex.token_expires_at %}{{ ex.token_expires_at }} UTC<div class="muted small">{{ ex.token_days_left }} días{% if ex.auto_refresh %} · se renueva solo{% endif %}</div>{% else %}<span class="muted">No vence</span>{% endif %}</td>
           <td class="actions">
             {% if not c.is_default %}
             <form method="post" action="/connections/{{ c.id }}/default">

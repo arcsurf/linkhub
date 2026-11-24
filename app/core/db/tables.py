@@ -80,6 +80,15 @@ executions = Table(
     Index("idx_exec_tenant_started", "tenant_id", "started_at"),
 )
 
+integration_events = Table(
+    "integration_events", metadata,
+    Column("tenant_id", String(64), primary_key=True),
+    Column("integration", String(64), primary_key=True),
+    Column("kind", String(64), nullable=False),
+    Column("message", Text, nullable=False),
+    Column("at", Float, nullable=False),
+)
+
 login_attempts = Table(
     "login_attempts", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),

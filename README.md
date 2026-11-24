@@ -153,8 +153,10 @@ token personal también siguen andando; las nuevas se hacen por OAuth.
 ```bash
 cd /opt/linkhub
 cp -a data data.bak-$(date +%F) && cp .env .env.bak-$(date +%F)    # backup
-git pull && docker compose up -d --build
-docker compose logs -f linkhub    # "Base de LinkHub v1 detectada: marcándola como revisión 0001"
+git pull
+git archive HEAD | docker build -t linkhub:latest -    # contexto sin data/ (docker-compose 1.x falla con data/)
+docker-compose up -d --no-build                         # o "docker compose" si tenés el plugin v2
+docker-compose logs -f linkhub    # "Base de LinkHub v1 detectada: marcándola como revisión 0001"
 ```
 
 ## Arquitectura
@@ -219,5 +221,6 @@ LINKHUB_API_KEY=dev LINKHUB_ADMIN_PASSWORD=dev LINKHUB_BASE_URL=http://localhost
 - Logs: `docker compose logs -f linkhub`.
 - Backup: la carpeta `data/` (o tu PostgreSQL) **más** `.env`. Sin `LINKHUB_SECRET_KEY` las credenciales no se pueden
   descifrar.
-- Actualizar: `git pull && docker compose up -d --build`.
+- Actualizar: `git pull && git archive HEAD | docker build -t linkhub:latest - && docker compose up -d --no-build`
+  (con docker-compose 1.x, `docker-compose`).
 - Las versiones de las APIs se configuran en `.env` (ver `.env.example`).

@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, RedirectResponse, Response
 
 from ...core.errors import HubError
 from ...core.tenancy import current_tenant
-from ..deps import flash, hub, render, require_csrf, require_login
+from ..deps import flash, hub, logged_in, render, require_csrf, require_login
 
 router = APIRouter()
 
@@ -62,14 +62,27 @@ async def connect(request: Request, integration_id: str, next: str = ""):
 @router.get("/oauth/callback/{provider_id}")
 async def oauth_callback(request: Request, provider_id: str, code: str = "", state: str = "",
                          error: str = "", error_description: str = ""):
-    require_login(request)
     h = hub(request)
+    if not logged_in(request):
+        saved = h.repo.peek_oauth_state(state) if state else None
+        h.oauth.record_event((saved or {}).get("integration") or provider_id, "callback_without_session",
+                             "Volvió de la autorización sin sesión del panel (cookie no enviada o vencida); "
+                             "se pidió login y se reintentará el callback", tenant_id=(saved or {}).get("tenant_id"))
+    require_login(request)
     back = "/"
     if error or not code:
         saved = h.repo.pop_oauth_state(state) if state else None
-        if saved:
-            back = f"/integrations/{saved['integration']}"
-        flash(request, "error", f"Autorización cancelada o rechazada: {error_description or error or 'sin código'}")
+        integ = h.registry.get(saved["integration"]) if saved else None
+        if integ:
+            back = f"/integrations/{integ.id}"
+        name = integ.name if integ else provider_id
+        msg = f"Autorización cancelada o rechazada por {name}: {error} {error_description}".strip()
+        if error in ("invalid_scope_error", "invalid_scope"):
+            msg += h.oauth.scope_hint(integ)
+        h.oauth.record_event(integ.id if integ else provider_id, "provider_error", msg,
+                             tenant_id=saved["tenant_id"] if saved else None)
+        request.session.pop("after_connect", None)
+        flash(request, "error", msg)
         return RedirectResponse(back, status_code=303)
     try:
         res = await h.oauth_callback(provider_id, code.split("#")[0], state)

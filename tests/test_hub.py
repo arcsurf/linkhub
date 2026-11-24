@@ -41,13 +41,17 @@ async def test_linkedin_oauth_flow_and_post(hub, fake):
     with pytest.raises(HubError) as bad:
         await hub.oauth_callback("linkedin", "good-code", "estado-falso")
     assert bad.value.code == "invalid_state"
+    assert hub.connection_state(hub._integration("linkedin"))["last_oauth_event"]["kind"] == "invalid_state"
 
     res = await hub.oauth_callback("linkedin", "good-code", q["state"][0])
     assert res["account_label"] == "Ariel Couso (urn:li:person:PfE1xxn0Ez)"
+    assert hub.connection_state(hub._integration("linkedin"))["last_oauth_event"]["kind"] == "connected"
     # el state es de un solo uso
     with pytest.raises(HubError):
         await hub.oauth_callback("linkedin", "good-code", q["state"][0])
 
+    exp = hub.connection_state(hub._integration("linkedin"))["connections"][0]
+    assert 59.9 < exp["token_days_left"] <= 60 and exp["auto_refresh"] is False
     me = await hub.execute("linkedin", "get_my_info", {})
     assert me["output"]["author_urn"] == "urn:li:person:PfE1xxn0Ez"
 

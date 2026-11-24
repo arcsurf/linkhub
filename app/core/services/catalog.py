@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from ...sdk import CATEGORY_LABELS, Integration
@@ -30,6 +31,27 @@ class CatalogService:
             return True
         return integ.provider in (configured if configured is not None else self.apps.configured())
 
+    def token_expiry(self, integ: Integration, connection_id: int) -> dict[str, Any]:
+        """Vencimiento del token de una conexión (sin exponer el token)."""
+        conn = self.repo.get_connection(current_tenant(), integ.id, connection_id)
+        creds = (conn or {}).get("credentials", {})
+        exp = creds.get("expires_at")
+        if not exp:
+            return {"token_expires_at": None, "token_days_left": None, "auto_refresh": None}
+        prov = self.registry.provider_for(integ)
+        auto = bool(integ.refresh or (prov and prov.refresh) or creds.get("refresh_token"))
+        return {"token_expires_at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(exp)),
+                "token_days_left": round((exp - time.time()) / 86400, 1), "auto_refresh": auto}
+
+    def last_event(self, integ: Integration) -> dict[str, Any] | None:
+        tenant = current_tenant()
+        events = [e for e in (self.repo.get_event(tenant, integ.id),
+                              self.repo.get_event(tenant, integ.provider) if integ.provider else None) if e]
+        if not events:
+            return None
+        ev = max(events, key=lambda e: e["at"])
+        return {**ev, "at_utc": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(ev["at"]))}
+
     def connection_state(self, integ: Integration) -> dict[str, Any]:
         conns = self.repo.list_connections(current_tenant(), integ.id)
         default = conns[0] if conns else None
@@ -42,8 +64,9 @@ class CatalogService:
             "can_execute": bool(default and default["status"] == "healthy"),
             "needs_reauth": bool(default and default["status"] == "needs_reauth"),
             "health_reason": default["health_reason"] if default else None,
+            "last_oauth_event": self.last_event(integ),
             "connections": [{"id": c["id"], "label": c["label"], "is_default": c["is_default"],
-                             "status": c["status"]} for c in conns],
+                             "status": c["status"], **self.token_expiry(integ, c["id"])} for c in conns],
         }
 
     def list_integrations(self, connected_only: bool = False) -> dict[str, Any]:
