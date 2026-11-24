@@ -61,12 +61,14 @@
 <div class="card">
   {% if connections %}
   <table>
-    <tr><th>ID</th><th>Cuenta</th><th>Estado</th><th>Predeterminada</th><th></th></tr>
+    <tr><th>ID</th><th>Cuenta</th><th>Estado</th><th>Token vence</th><th>Predeterminada</th><th></th></tr>
     {% for c in connections %}
+    {% set ex = (state.connections | selectattr('id', 'equalto', c.id) | first) %}
     <tr>
       <td>{{ c.id }}</td>
       <td>{{ c.label or '—' }}</td>
       <td><span class="pill {{ c.status }}">{{ c.status | replace('_', ' ') }}</span>{% if c.health_reason %}<div class="muted">{{ c.health_reason }}</div>{% endif %}</td>
+      <td>{% if ex.token_expires_at %}{{ ex.token_expires_at }} UTC<div class="muted">{{ ex.token_days_left }} días{% if ex.auto_refresh %} · se renueva solo{% endif %}</div>{% else %}—{% endif %}</td>
       <td>{{ 'sí' if c.is_default else '' }}</td>
       <td>
         <form method="post" action="/connections/{{ c.id }}/delete" onsubmit="return confirm('¿Borrar esta conexión y sus credenciales?')">

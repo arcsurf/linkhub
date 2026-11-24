@@ -64,9 +64,20 @@ class Hub:
             "needs_reauth": bool(default and default["status"] == "needs_reauth"),
             "health_reason": default["health_reason"] if default else None,
             "last_oauth_event": self._event(integ.id),
-            "connections": [{"id": c["id"], "label": c["label"], "is_default": c["is_default"], "status": c["status"]}
+            "connections": [{"id": c["id"], "label": c["label"], "is_default": c["is_default"], "status": c["status"],
+                             **self._expiry(integ.id, c["id"])}
                             for c in conns],
         }
+
+    def _expiry(self, integration_id: str, connection_id: int) -> dict[str, Any]:
+        """Vencimiento del token (sin exponer el token). None si la integración no informa vencimiento."""
+        conn = self.store.get_connection(integration_id, connection_id)
+        exp = (conn or {}).get("credentials", {}).get("expires_at")
+        if not exp:
+            return {"token_expires_at": None, "token_days_left": None}
+        return {"token_expires_at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(exp)),
+                "token_days_left": round((exp - time.time()) / 86400, 1),
+                "auto_refresh": bool(self._integration(integration_id).refresh)}
 
     def _event(self, integration_id: str) -> dict[str, Any] | None:
         ev = self.store.get_event(integration_id)
