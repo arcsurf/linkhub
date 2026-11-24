@@ -1,0 +1,8 @@
+data
+.env
+.env.*
+.git
+.venv
+tests
+__pycache__
+*.crt
