@@ -1,0 +1,126 @@
+"""Catálogo: qué integraciones hay, su estado de conexión y sus acciones."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ...sdk import CATEGORY_LABELS, Integration
+from ..config import Settings
+from ..db.repositories import Repository
+from ..errors import HubError
+from ..registry import Registry
+from ..tenancy import current_tenant
+from .provider_apps import ProviderApps
+
+
+class CatalogService:
+    def __init__(self, settings: Settings, registry: Registry, repo: Repository, apps: ProviderApps):
+        self.settings, self.registry, self.repo, self.apps = settings, registry, repo, apps
+
+    def integration(self, integration_id: str) -> Integration:
+        integ = self.registry.get(integration_id)
+        if not integ:
+            raise HubError("unknown_integration", f"No existe la integración '{integration_id}'",
+                           available=sorted(self.registry.integrations))
+        return integ
+
+    def app_ready(self, integ: Integration, configured: set[str] | None = None) -> bool:
+        """¿La plataforma tiene la app OAuth de este proveedor? (si no, no se puede conectar)."""
+        if integ.auth_type != "oauth2":
+            return True
+        return integ.provider in (configured if configured is not None else self.apps.configured())
+
+    def connection_state(self, integ: Integration) -> dict[str, Any]:
+        conns = self.repo.list_connections(current_tenant(), integ.id)
+        default = conns[0] if conns else None
+        return {
+            "integration_id": integ.id,
+            "connected": bool(default),
+            "state": (default["status"] if default
+                      else ("not_connected" if self.app_ready(integ) else "needs_app_credentials")),
+            "account_label": default["label"] if default else None,
+            "can_execute": bool(default and default["status"] == "healthy"),
+            "needs_reauth": bool(default and default["status"] == "needs_reauth"),
+            "health_reason": default["health_reason"] if default else None,
+            "connections": [{"id": c["id"], "label": c["label"], "is_default": c["is_default"],
+                             "status": c["status"]} for c in conns],
+        }
+
+    def list_integrations(self, connected_only: bool = False) -> dict[str, Any]:
+        tenant = current_tenant()
+        summary = self.repo.connection_summary(tenant)
+        apps = self.apps.configured()
+        items = []
+        for integ in self.registry.integrations.values():
+            conn = summary.get(integ.id)
+            if connected_only and not conn:
+                continue
+            state = conn["status"] if conn else ("not_connected" if self.app_ready(integ, apps)
+                                                  else "needs_app_credentials")
+            items.append({**integ.summary(), "connected": bool(conn), "connection_state": state,
+                          "account_label": conn["label"] if conn else None})
+        return {"items": items, "total": len(items)}
+
+    def get_integration_info(self, integration_id: str) -> dict[str, Any]:
+        integ = self.integration(integration_id)
+        return {
+            **integ.summary(),
+            **{k: v for k, v in self.connection_state(integ).items() if k != "integration_id"},
+            "setup_notes": integ.setup_notes,
+            "actions": [a.summary() for a in integ.actions.values()],
+        }
+
+    def list_actions(self, integration_id: str) -> dict[str, Any]:
+        integ = self.integration(integration_id)
+        return {"integration_id": integ.id, "items": [a.full(integ.id) for a in integ.actions.values()],
+                "total": len(integ.actions)}
+
+    def get_action(self, integration_id: str, action_id: str) -> dict[str, Any]:
+        integ = self.integration(integration_id)
+        action = integ.actions.get(action_id)
+        if not action:
+            raise HubError("unknown_action", f"'{integration_id}' no tiene la acción '{action_id}'",
+                           available=sorted(integ.actions))
+        return action.full(integ.id)
+
+    def search(self, query: str) -> dict[str, Any]:
+        words = [w for w in (query or "").lower().split() if w]
+        connected = set(self.repo.connection_summary(current_tenant()))
+        hits = []
+        for integ in self.registry.integrations.values():
+            base = f"{integ.id} {integ.name} {' '.join(integ.keywords)}".lower()
+            for a in integ.actions.values():
+                text = f"{base} {a.id} {a.description}".lower()
+                score = sum(w in text for w in words) + sum(w in base for w in words)
+                if score:
+                    hits.append((score, {"kind": "action", "integration_id": integ.id, **a.summary(),
+                                         "connected": integ.id in connected}))
+        hits.sort(key=lambda x: -x[0])
+        return {"items": [h for _, h in hits[:20]]}
+
+    # ------------------------------------------------------------------ vista del panel
+    def sections(self) -> list[dict[str, Any]]:
+        """Tarjetas agrupadas por categoría, con estado, para la pantalla Conexiones."""
+        tenant = current_tenant()
+        summary = self.repo.connection_summary(tenant)
+        apps = self.apps.configured()
+        cards: dict[str, list[dict[str, Any]]] = {k: [] for k in CATEGORY_LABELS}
+        for integ in self.registry.integrations.values():
+            conn = summary.get(integ.id)
+            status = conn["status"] if conn else ("ready" if self.app_ready(integ, apps) else "needs_setup")
+            cards[integ.category].append({
+                "id": integ.id, "name": integ.name, "description": integ.description, "color": integ.color,
+                "icon": integ.id in self.registry.icons, "status": status, "available": True,
+                "label": conn["label"] if conn else None, "count": conn["count"] if conn else 0,
+                "provider": integ.provider, "keywords": " ".join(integ.keywords),
+            })
+        for p in self.registry.planned:
+            cards[p.category].append({"id": p.id, "name": p.name, "color": p.color, "icon": False,
+                                      "status": "planned", "available": False, "description": "",
+                                      "label": None, "count": 0, "provider": None, "keywords": ""})
+        out = []
+        for key, label in CATEGORY_LABELS.items():
+            items = sorted(cards[key], key=lambda c: (not c["available"], c["name"].lower()))
+            if items:
+                out.append({"id": key, "label": label, "items": items})
+        return out

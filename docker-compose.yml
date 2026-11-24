@@ -28,6 +28,20 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
+  # PostgreSQL opcional (por defecto se usa SQLite en ./data). Para activarlo: descomentá este servicio,
+  # el volumen pg_data, y poné en .env  DATABASE_URL=postgresql+psycopg://linkhub:<clave>@postgres:5432/linkhub
+  # postgres:
+  #   image: postgres:16-alpine
+  #   container_name: linkhub-postgres
+  #   restart: unless-stopped
+  #   environment:
+  #     POSTGRES_DB: linkhub
+  #     POSTGRES_USER: linkhub
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definí POSTGRES_PASSWORD en .env}
+  #   volumes:
+  #     - pg_data:/var/lib/postgresql/data
+
 volumes:
   caddy_data:
   caddy_config:
+  # pg_data:

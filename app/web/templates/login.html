@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Ingresar · LinkHub{% endblock %}
+{% block body %}
+<div class="login-wrap">
+  <div class="login">
+    <div class="brand"><span class="brand-mark">L</span><span><span class="brand-name">LinkHub</span><br><span class="brand-sub">Hub de integraciones</span></span></div>
+    {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.msg }}</div>{% endif %}
+    <div class="panel">
+      <form method="post" action="/login">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <label for="password">Contraseña del panel</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
+        <p class="row"><button class="btn" type="submit">Ingresar</button></p>
+      </form>
+    </div>
+    <p class="muted small">LinkHub v{{ version }} · {{ base_url }}</p>
+  </div>
+</div>
+{% endblock %}

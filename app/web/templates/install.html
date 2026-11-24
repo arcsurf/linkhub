@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Instalar · LinkHub{% endblock %}
+{% block topbar %}<span class="title">Instalar</span>{% endblock %}
+{% block content %}
+<h1>Conectar un cliente MCP</h1>
+<p class="muted">LinkHub expone un servidor MCP (streamable HTTP) en <code>{{ mcp_url }}</code>. Autenticá cada cliente con una API key.</p>
+
+<h2>Hermes</h2>
+<div class="panel stack">
+  <p class="muted small">Agregá esto en <code>~/.hermes/config.yaml</code> bajo <code>mcp_servers</code> y después ejecutá <code>/reload-mcp</code>:</p>
+  <div class="pre-wrap"><pre id="cfg-hermes">mcp_servers:
+  linkhub:
+    url: "{{ mcp_url }}"
+    headers:
+      x-linkhub-api-key: "{{ new_key or '<API_KEY>' }}"
+    timeout: 180
+    connect_timeout: 60</pre><button class="btn secondary sm" type="button" data-copy="cfg-hermes">Copiar</button></div>
+</div>
+
+<h2>Claude Code</h2>
+<div class="panel stack">
+  <div class="pre-wrap"><pre id="cfg-claude">claude mcp add --transport http linkhub {{ mcp_url }} --header "x-linkhub-api-key: {{ new_key or '<API_KEY>' }}"</pre><button class="btn secondary sm" type="button" data-copy="cfg-claude">Copiar</button></div>
+  <p class="muted small">Si el panel usa la CA interna de Caddy, el equipo del cliente tiene que confiar en ese certificado.</p>
+</div>
+
+<h2 id="keys">API keys</h2>
+{% if new_key %}
+<div class="flash ok">Copiá la clave ahora: no se vuelve a mostrar (en la base solo queda su hash).</div>
+<div class="copy-field"><code id="new-key">{{ new_key }}</code><button class="btn" type="button" data-copy="new-key">Copiar</button></div>
+<p></p>
+{% endif %}
+<div class="panel flush">
+  <div class="table-scroll"><table>
+    <tr><th>Nombre</th><th>Prefijo</th><th>Último uso</th><th>Estado</th><th></th></tr>
+    {% for k in keys %}
+    <tr>
+      <td>{{ k.name }}</td>
+      <td><code>{{ k.prefix }}…</code></td>
+      <td class="muted">{{ k.last_used_at | ago }}</td>
+      <td>{% if k.revoked_at %}<span class="badge">Revocada</span>{% else %}<span class="badge ok">Activa</span>{% endif %}</td>
+      <td class="actions">{% if not k.revoked_at %}
+        <form method="post" action="/install/keys/{{ k.id }}/revoke" data-confirm="¿Revocar esta API key? Los clientes que la usan pierden acceso.">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn danger sm" type="submit">Revocar</button>
+        </form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</div>
+<form class="row" method="post" action="/install/keys">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <input name="name" placeholder="Nombre de la clave (p. ej. Hermes laptop)" maxlength="200" aria-label="Nombre de la clave">
+  <button class="btn" type="submit">Crear API key</button>
+</form>
+<p class="muted small">La clave de <code>LINKHUB_API_KEY</code> del <code>.env</code> se registra sola. Si la revocás, se vuelve a activar solo al cambiarla en el <code>.env</code>.</p>
+{% endblock %}

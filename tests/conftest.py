@@ -1,13 +1,13 @@
 import json
+import os
 import time
 
 import httpx
 import pytest
 from cryptography.fernet import Fernet
 
-from app.config import Settings
-from app.hub import Hub
-from app.store import Store
+from app.core.config import Settings
+from app.core.hub import build_hub
 
 
 class FakeApis:
@@ -70,15 +70,27 @@ class FakeApis:
         return httpx.Response(404, json={"error": f"ruta no simulada {req.method} {u}"})
 
 
+def fresh_db_url() -> str:
+    """Con LINKHUB_TEST_DATABASE_URL (Postgres) cada test arranca con el esquema vacío; si no, SQLite en tmp."""
+    url = os.environ.get("LINKHUB_TEST_DATABASE_URL", "")
+    if url:
+        from sqlalchemy import create_engine, text
+        eng = create_engine(url)
+        with eng.begin() as c:
+            c.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+        eng.dispose()
+    return url
+
+
 @pytest.fixture
 def settings(tmp_path):
     return Settings(
         data_dir=tmp_path,
-        secret_key=Fernet.generate_key().decode(),
+        database_url=fresh_db_url(),
+        secret_keys=(Fernet.generate_key().decode(),),
         api_key="test-api-key",
         admin_password="admin-pass",
         base_url="https://linkhub.test",
-        allowed_hosts=("*",),
     )
 
 
@@ -89,8 +101,7 @@ def fake():
 
 @pytest.fixture
 def hub(settings, fake):
-    store = Store(settings.db_path, settings.secret_key)
-    return Hub(settings, store, http=httpx.AsyncClient(transport=httpx.MockTransport(fake)))
+    return build_hub(settings, http=httpx.AsyncClient(transport=httpx.MockTransport(fake)))
 
 
 @pytest.fixture(autouse=True)
