@@ -121,6 +121,6 @@ Hay dos tipos de tests:
 
 - Logs: `docker compose logs -f linkhub`.
 - Backup: la carpeta `data/` (SQLite) **más** `.env`. Sin `LINKHUB_SECRET_KEY` las credenciales no se pueden descifrar.
-- Actualizar: `git pull && docker compose up -d --build`.
+- Actualizar: `git pull && git archive HEAD | docker build -t linkhub:latest - && docker compose up -d --no-build` (con docker-compose 1.x, `docker-compose`).
 - Las versiones de las APIs se configuran con `LINKHUB_LINKEDIN_VERSION` (formato AAAAMM, caduca a los ~12 meses)
   y `LINKHUB_IG_GRAPH_VERSION` en `.env`.

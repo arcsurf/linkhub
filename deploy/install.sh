@@ -28,7 +28,14 @@ mkdir -p data && chmod 700 data
 # El contenedor corre como uid 10001.
 need_sudo chown 10001:10001 data
 
-"${COMPOSE[@]}" up -d --build
+# Se construye desde "git archive" para que el contexto no incluya data/ (uid 10001, 700):
+# docker-compose 1.x y el builder clásico fallan con "can't stat data" aunque esté en .dockerignore.
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  git archive HEAD | docker build -t linkhub:latest -
+else
+  docker build -t linkhub:latest .
+fi
+"${COMPOSE[@]}" up -d --no-build
 echo "Esperando a que LinkHub responda..."
 for _ in $(seq 60); do
   if "${COMPOSE[@]}" exec -T linkhub python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=2)" 2>/dev/null; then

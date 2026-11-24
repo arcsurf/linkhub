@@ -204,6 +204,10 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
             return need_login(request)
         if error or not code:
             msg = f"Autorización cancelada o rechazada por {integration_id}: {error} {error_description}".strip()
+            integ = REGISTRY.get(integration_id)
+            if error in ("invalid_scope_error", "invalid_scope") and integ and integ.oauth:
+                msg += (f". La app no tiene habilitados todos los permisos que pide LinkHub "
+                        f"({', '.join(integ.oauth.scopes)}). Revisá los productos de la app: {integ.setup_notes}")
             hub.record_oauth_event(integration_id, "provider_error", msg)
             flash(request, "error", msg)
             return RedirectResponse(f"/integrations/{integration_id}", status_code=303)
