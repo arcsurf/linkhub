@@ -108,6 +108,13 @@ def _validate(integ: Integration, folder: str, reg: Registry) -> None:
             raise RegistryError(f"{where}: el proveedor '{integ.provider}' no existe en app/providers/")
     elif integ.provider:
         raise RegistryError(f"{where}: solo las integraciones oauth2 llevan provider")
+    if integ.auth_type == "none":
+        if integ.category != "public" or integ.scopes or integ.api_key_fields:
+            raise RegistryError(f"{where}: auth_type=none va con category='public', sin scopes ni credenciales")
+        if any(a.side_effect != "read" for a in integ.actions.values()):
+            raise RegistryError(f"{where}: un conector de datos públicos solo puede tener acciones de lectura")
+    elif integ.category == "public":
+        raise RegistryError(f"{where}: category='public' es solo para conectores sin login (auth_type='none')")
     if integ.auth_type == "api_key" and not integ.api_key_fields:
         raise RegistryError(f"{where}: auth_type=api_key necesita api_key_fields")
     if not integ.actions:

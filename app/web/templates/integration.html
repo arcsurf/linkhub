@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ integ.name }} · LinkHub{% endblock %}
 {% block topbar %}
-<a class="crumb" href="/">Conexiones</a><span class="sep">/</span><span class="title">{{ integ.name }}</span>
+{% if integ.auth_type == 'none' %}<a class="crumb" href="/public">Datos públicos</a>{% else %}<a class="crumb" href="/">Conexiones</a>{% endif %}<span class="sep">/</span><span class="title">{{ integ.name }}</span>
 {% endblock %}
 {% block content %}
 {% set st = state.state %}
@@ -11,14 +11,24 @@
     <h1>{{ integ.name }}</h1>
     <div class="muted">{{ integ.description }}</div>
   </div>
-  {% if st == 'healthy' %}<span class="badge ok"><span class="dot"></span>Conectada</span>
+  {% if st == 'public' %}<span class="badge ok"><span class="dot"></span>Disponible sin login</span>
+  {% elif st == 'healthy' %}<span class="badge ok"><span class="dot"></span>Conectada</span>
   {% elif st == 'needs_reauth' %}<span class="badge warn"><span class="dot"></span>Reconectar</span>
-  {% elif st == 'needs_app_credentials' %}<span class="badge"><span class="dot"></span>No disponible</span>
+  {% elif st == 'needs_app_credentials' %}<span class="badge warn"><span class="dot"></span>Falta configurar la app</span>
   {% else %}<span class="badge"><span class="dot"></span>Sin conectar</span>{% endif %}
 </div>
 
 <div class="cols">
   <div>
+    {% if integ.auth_type == 'none' %}
+    <div class="panel">
+      <h3>Datos públicos: no hace falta conectar nada</h3>
+      <p class="muted">Hermes y los demás clientes MCP pueden usar este conector directamente con
+        <code>linkhub_execute</code> (integration_id <code>{{ integ.id }}</code>). Solo consulta información pública;
+        no usa ninguna cuenta tuya.</p>
+      {% if integ.setup_notes %}<p class="muted small">{{ integ.setup_notes }}</p>{% endif %}
+    </div>
+    {% else %}
     <div class="panel" id="connect">
       {% if provider_ready %}
       <div class="row between">
@@ -29,12 +39,13 @@
         <a class="btn" href="/connect/{{ integ.id }}">Iniciar sesión con {{ provider.name }}</a>
       </div>
       {% else %}
-      <h3>Todavía no disponible</h3>
-      <p class="muted">Falta configurar en el servidor la app OAuth de {{ provider.name if provider else integ.name }}.
-        Es una configuración única de quien administra LinkHub (no se cargan credenciales desde el panel).</p>
-      {% if provider %}<p><a class="btn secondary" href="/settings/providers/{{ provider.id }}">Ver cómo se configura</a></p>{% endif %}
+      <h3>Primero configurá la app de {{ provider.name }}</h3>
+      <p class="muted">LinkHub usa <strong>tu propia</strong> app OAuth de {{ provider.name }}. Se configura una sola vez y sirve
+        para todas las apps de {{ provider.name }}; después, conectar es solo iniciar sesión.</p>
+      <p><a class="btn" href="/connect/{{ integ.id }}">Configurar {{ provider.name }}</a></p>
       {% endif %}
     </div>
+    {% endif %}
 
     {% if state.last_oauth_event %}
     <div class="flash {{ 'ok' if state.last_oauth_event.kind == 'connected' else 'error' }}">
@@ -43,6 +54,7 @@
     </div>
     {% endif %}
 
+    {% if integ.auth_type != 'none' %}
     <h2>Cuentas conectadas</h2>
     <div class="panel flush">
       {% if connections %}
@@ -76,6 +88,7 @@
       <p class="empty">Todavía no hay cuentas conectadas.</p>
       {% endif %}
     </div>
+    {% endif %}
 
     <h2>Acciones ({{ integ.actions | length }})</h2>
     <div class="panel">

@@ -75,6 +75,9 @@ class Hub:
 
     def connect_app(self, integration_id: str) -> dict[str, Any]:
         integ = self._integration(integration_id)
+        if integ.auth_type == "none":
+            return {"integration_id": integ.id, "status": "connected",
+                    "instructions": "Datos públicos: no hace falta conectar nada, usá linkhub_execute directamente."}
         if integ.auth_type == "api_key":
             return {"integration_id": integ.id, "status": "pending_user_action",
                     "connect_url": f"{self.settings.base_url}/integrations/{integ.id}",

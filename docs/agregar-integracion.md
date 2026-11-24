@@ -3,17 +3,20 @@
 Cada app vive en su propia carpeta dentro de `app/integrations/`. No hay que tocar el núcleo, el panel ni el
 servidor MCP: el registro (`app/core/registry.py`) descubre la carpeta al arrancar, la valida y la publica.
 
-Regla de producto: **las apps se conectan iniciando sesión en el proveedor (OAuth)**. El panel no tiene formularios
-para pegar API keys ni tokens. Si una app solo ofrece API keys, no entra hasta que tenga OAuth.
+Hay dos tipos de integraciones:
+
+- **Con cuenta** (`auth_type="oauth2"`): el usuario la conecta iniciando sesión en el proveedor. La app OAuth del
+  proveedor se configura una vez desde el panel (Configuración) o por variables de entorno.
+- **Datos públicos** (`auth_type="none"`, `category="public"`): consultan información pública, no se conectan y solo
+  pueden tener acciones de lectura. Ver la sección 5.
 
 ## 1. ¿Necesita un proveedor OAuth nuevo?
 
 Si la app usa un proveedor que ya existe (Google, Microsoft, Meta…), saltá al paso 2: reutiliza la app OAuth que el
 usuario ya configuró.
 
-Si es un proveedor nuevo, creá `app/providers/<proveedor>/`. Sus credenciales las pone quien opera LinkHub en
-`LINKHUB_<PROVEEDOR>_CLIENT_ID` / `LINKHUB_<PROVEEDOR>_CLIENT_SECRET`: el panel nunca pide credenciales, el usuario
-solo inicia sesión.
+Si es un proveedor nuevo, creá `app/providers/<proveedor>/`. Aparece solo en **Configuración** para cargar su
+Client ID y secret (o por `LINKHUB_<PROVEEDOR>_CLIENT_ID` / `_CLIENT_SECRET`).
 
 ```python
 # app/providers/notion/provider.py
@@ -80,7 +83,7 @@ INTEGRATION = Integration(
     description="Buscar y crear páginas",
     category="productivity",           # google | microsoft | social | productivity | developer | other
     color="#000000",
-    auth_type="oauth2",                # el panel solo conecta por OAuth (inicio de sesión)
+    auth_type="oauth2",                # "oauth2" (con cuenta) o "none" (datos públicos)
     provider="notion",
     scopes=[],
     keywords=["notas", "wiki"],        # mejoran el buscador del panel y linkhub_search
@@ -125,3 +128,21 @@ rompe CI.
 
 Si estaba en `app/integrations/_catalog.py`, deja de aparecer como planificada en cuanto existe la carpeta con el
 mismo id. Podés borrar la línea, y mover el ícono de `_icons/<id>.svg` a `icon.svg` dentro de la carpeta.
+
+## 5. Conectores de datos públicos
+
+Para APIs públicas que no requieren cuenta (clima, Wikipedia, cotizaciones…):
+
+```python
+INTEGRATION = Integration(
+    id="mi_api", name="Mi API", description="…", category="public", auth_type="none",
+    actions=actions(Action("buscar", "…", "read", obj({"q": string()}, ["q"]), a.buscar)),
+)
+```
+
+- Usá `app.sdk.public.get_json(ctx, url, servicio, params=…, ttl=300)`: manda un User-Agent identificable y cachea la
+  respuesta `ttl` segundos (las APIs gratuitas tienen cuotas).
+- Si la URL la elige el usuario o el modelo (como en `rss`), usá `fetch_public_url`, que bloquea direcciones privadas
+  (SSRF), y `parse_xml` para XML (con defusedxml).
+- Respetá la política de uso de cada API (por ejemplo, Nominatim: 1 pedido por segundo, ver `openstreetmap`).
+- El registro rechaza un conector público con acciones de escritura.

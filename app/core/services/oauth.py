@@ -60,9 +60,9 @@ class OAuthService:
         if not app:
             raise HubError(
                 "needs_app_credentials",
-                f"{integ.name} todavía no está disponible: quien administra LinkHub tiene que configurar la app "
-                f"OAuth de {prov.name}",
+                f"Falta configurar la app OAuth de {prov.name} en LinkHub (Configuración → {prov.name})",
                 provider=prov.id,
+                panel_url=f"{self.settings.base_url}/settings/providers/{prov.id}",
                 redirect_uri=self.callback_url(prov.id),
             )
         verifier, challenge = _pkce_pair() if prov.pkce else (None, None)
