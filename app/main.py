@@ -198,9 +198,14 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
     async def oauth_callback(request: Request, integration_id: str, code: str = "", state: str = "",
                              error: str = "", error_description: str = ""):
         if not logged_in(request):
+            hub.record_oauth_event(integration_id, "callback_without_session",
+                                   "Volvió de la autorización sin sesión del panel (cookie no enviada o vencida); "
+                                   "se pidió login y se reintentará el callback")
             return need_login(request)
         if error or not code:
-            flash(request, "error", f"Autorización cancelada o rechazada: {error_description or error or 'sin código'}")
+            msg = f"Autorización cancelada o rechazada por {integration_id}: {error} {error_description}".strip()
+            hub.record_oauth_event(integration_id, "provider_error", msg)
+            flash(request, "error", msg)
             return RedirectResponse(f"/integrations/{integration_id}", status_code=303)
         try:
             res = await hub.oauth_callback(integration_id, code.split("#")[0], state)

@@ -50,6 +50,12 @@ CREATE TABLE IF NOT EXISTS executions (
     started_at REAL NOT NULL,
     finished_at REAL
 );
+CREATE TABLE IF NOT EXISTS integration_events (
+    integration TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    message TEXT NOT NULL,
+    at REAL NOT NULL
+);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_exec_idem
     ON executions(integration, action, idempotency_key) WHERE idempotency_key IS NOT NULL;
 """
@@ -181,6 +187,18 @@ class Store:
         if row["created_at"] < time.time() - STATE_TTL_SECONDS:
             return None
         return {"integration": row["integration"], "code_verifier": row["code_verifier"]}
+
+    # ---------- último evento OAuth por integración (diagnóstico) ----------
+    def set_event(self, integration: str, kind: str, message: str) -> None:
+        self._exec(
+            "INSERT INTO integration_events(integration, kind, message, at) VALUES(?,?,?,?) "
+            "ON CONFLICT(integration) DO UPDATE SET kind=excluded.kind, message=excluded.message, at=excluded.at",
+            (integration, kind, message[:2000], time.time()),
+        )
+
+    def get_event(self, integration: str) -> dict[str, Any] | None:
+        row = self._exec("SELECT * FROM integration_events WHERE integration=?", (integration,)).fetchone()
+        return {"kind": row["kind"], "message": row["message"], "at": row["at"]} if row else None
 
     # ---------- ejecuciones ----------
     def find_execution_by_idempotency(self, integration: str, action: str, key: str) -> dict[str, Any] | None:
