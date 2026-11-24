@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · Configuración · LinkHub{% endblock %}
+{% block topbar %}
+<a class="crumb" href="/settings">Configuración</a><span class="sep">/</span><span class="title">{{ p.name }}</span>
+{% endblock %}
+{% block content %}
+<div class="app-head">
+  <div class="grow">
+    <h1>App OAuth de {{ p.name }}</h1>
+    <div class="muted">Sirve para: {% for i in integrations %}<a href="/integrations/{{ i.id }}">{{ i.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</div>
+  </div>
+  {% if source == 'env' %}<span class="badge ok"><span class="dot"></span>Configurada</span>
+  {% elif source == 'legacy' %}<span class="badge warn"><span class="dot"></span>Configurada (v1)</span>
+  {% else %}<span class="badge"><span class="dot"></span>Sin configurar</span>{% endif %}
+</div>
+
+{% if source == 'legacy' %}
+<div class="flash error">Estas credenciales se cargaron desde el panel en una versión anterior y siguen funcionando.
+  Pasalas a las variables de entorno de abajo cuando puedas; las del entorno tienen prioridad.</div>
+{% endif %}
+
+<div class="cols">
+  <div>
+    <div class="panel">
+      <h3>1. Redirect URI</h3>
+      <p class="muted small">Registrala tal cual en la app de {{ p.name }}.</p>
+      <div class="copy-field"><code id="redirect-uri">{{ callback_url }}</code><button class="btn secondary" type="button" data-copy="redirect-uri">Copiar</button></div>
+    </div>
+    <div class="panel">
+      <h3>2. Variables de entorno del servidor</h3>
+      <p class="muted small">En la VM van en <code>.env</code>; en la nube, en el gestor de secretos. También se acepta
+        <code>{{ env_names[1] }}_FILE</code> con la ruta a un archivo (Docker/Kubernetes secrets).</p>
+      <div class="pre-wrap"><pre id="env-vars">{{ env_names[0] }}=&lt;client id&gt;
+{{ env_names[1] }}=&lt;client secret&gt;</pre><button class="btn secondary sm" type="button" data-copy="env-vars">Copiar</button></div>
+      <p class="muted small">Después reiniciá LinkHub (<code>docker compose up -d</code>). Los usuarios solo van a tener que
+        tocar <strong>+</strong> e iniciar sesión.</p>
+    </div>
+  </div>
+  <aside class="side">
+    <div class="panel">
+      <h3>Cómo crear la app</h3>
+      <ol class="steps small">{% for s in p.setup_steps %}<li>{{ s }}</li>{% endfor %}</ol>
+      {% if p.developer_portal %}<p><a class="btn secondary sm" href="{{ p.developer_portal }}" target="_blank" rel="noopener noreferrer">Abrir el portal ↗</a></p>{% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

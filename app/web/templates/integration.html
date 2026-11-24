@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ integ.name }} · LinkHub{% endblock %}
+{% block topbar %}
+<a class="crumb" href="/">Conexiones</a><span class="sep">/</span><span class="title">{{ integ.name }}</span>
+{% endblock %}
+{% block content %}
+{% set st = state.state %}
+<div class="app-head">
+  <img src="/icons/{{ integ.id }}.svg" alt="">
+  <div class="grow">
+    <h1>{{ integ.name }}</h1>
+    <div class="muted">{{ integ.description }}</div>
+  </div>
+  {% if st == 'healthy' %}<span class="badge ok"><span class="dot"></span>Conectada</span>
+  {% elif st == 'needs_reauth' %}<span class="badge warn"><span class="dot"></span>Reconectar</span>
+  {% elif st == 'needs_app_credentials' %}<span class="badge"><span class="dot"></span>No disponible</span>
+  {% else %}<span class="badge"><span class="dot"></span>Sin conectar</span>{% endif %}
+</div>
+
+<div class="cols">
+  <div>
+    <div class="panel" id="connect">
+      {% if provider_ready %}
+      <div class="row between">
+        <div>
+          <h3>{{ 'Agregar otra cuenta' if state.connected else 'Conectar tu cuenta' }}</h3>
+          <p class="muted small">Te lleva a {{ provider.name }} para iniciar sesión y autorizar el acceso. LinkHub nunca ve tu contraseña.</p>
+        </div>
+        <a class="btn" href="/connect/{{ integ.id }}">Iniciar sesión con {{ provider.name }}</a>
+      </div>
+      {% else %}
+      <h3>Todavía no disponible</h3>
+      <p class="muted">Falta configurar en el servidor la app OAuth de {{ provider.name if provider else integ.name }}.
+        Es una configuración única de quien administra LinkHub (no se cargan credenciales desde el panel).</p>
+      {% if provider %}<p><a class="btn secondary" href="/settings/providers/{{ provider.id }}">Ver cómo se configura</a></p>{% endif %}
+      {% endif %}
+    </div>
+
+    <h2>Cuentas conectadas</h2>
+    <div class="panel flush">
+      {% if connections %}
+      <div class="table-scroll"><table>
+        <tr><th>Cuenta</th><th>Estado</th><th>Actualizada</th><th></th></tr>
+        {% for c in connections %}
+        <tr>
+          <td><strong>{{ c.label or 'Cuenta #' ~ c.id }}</strong>{% if c.is_default %} <span class="badge accent">Predeterminada</span>{% endif %}
+            <div class="muted small">connection_id {{ c.id }}</div></td>
+          <td>{% if c.status == 'healthy' %}<span class="badge ok">OK</span>{% else %}<span class="badge warn">{{ c.status | replace('_', ' ') }}</span>{% endif %}
+            {% if c.health_reason %}<div class="muted small">{{ c.health_reason }}</div>{% endif %}</td>
+          <td class="muted">{{ c.updated_at | ago }}</td>
+          <td class="actions">
+            {% if not c.is_default %}
+            <form method="post" action="/connections/{{ c.id }}/default">
+              <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="integration_id" value="{{ integ.id }}">
+              <button class="btn ghost sm" type="submit">Predeterminar</button>
+            </form>
+            {% endif %}
+            {% if c.status == 'needs_reauth' and integ.auth_type == 'oauth2' %}<a class="btn secondary sm" href="/connect/{{ integ.id }}">Reconectar</a>{% endif %}
+            <form method="post" action="/connections/{{ c.id }}/delete" data-confirm="¿Desconectar esta cuenta y borrar sus credenciales?">
+              <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="integration_id" value="{{ integ.id }}">
+              <button class="btn danger sm" type="submit">Desconectar</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      {% else %}
+      <p class="empty">Todavía no hay cuentas conectadas.</p>
+      {% endif %}
+    </div>
+
+    <h2>Acciones ({{ integ.actions | length }})</h2>
+    <div class="panel">
+      <ul class="action-list">
+        {% for a in integ.actions.values() %}
+        <li>
+          <div class="row"><code>{{ a.id }}</code>
+            {% if a.side_effect == 'read' %}<span class="badge">lectura</span>{% elif a.side_effect == 'write' %}<span class="badge accent">escritura</span>{% else %}<span class="badge err">borrado</span>{% endif %}
+          </div>
+          <div class="muted small">{{ a.description }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="muted small">Las escrituras y los borrados requieren <code>confirm=true</code>: el cliente MCP tiene que confirmar con vos antes.</p>
+    </div>
+
+    {% if executions %}
+    <h2>Actividad reciente</h2>
+    <div class="panel flush"><div class="table-scroll"><table>
+      {% for e in executions %}
+      <tr class="clickable" data-href="/logs/{{ e.execution_id }}">
+        <td><code>{{ e.action_id }}</code></td>
+        <td>{% if e.status == 'succeeded' %}<span class="badge ok">OK</span>{% elif e.status == 'running' %}<span class="badge">en curso</span>{% else %}<span class="badge err">error</span>{% endif %}</td>
+        <td class="muted">{{ e.started_at | ago }}</td>
+      </tr>
+      {% endfor %}
+    </table></div></div>
+    {% endif %}
+  </div>
+
+  <aside class="side">
+    <div class="panel">
+      <h3>Detalles</h3>
+      <dl class="kv">
+        <dt>ID</dt><dd><code>{{ integ.id }}</code></dd>
+        <dt>Autenticación</dt><dd>{{ {'oauth2': 'OAuth 2.0', 'api_key': 'API key', 'none': 'Sin login'}[integ.auth_type] }}</dd>
+        {% if provider %}<dt>App OAuth</dt><dd><a href="/settings/providers/{{ provider.id }}">{{ provider.name }}</a></dd>{% endif %}
+      </dl>
+    </div>
+    {% if scopes %}
+    <div class="panel">
+      <h3>Permisos que pide</h3>
+      <div class="scopes">{% for s in scopes %}<code>{{ s }}</code>{% endfor %}</div>
+    </div>
+    {% endif %}
+    {% if integ.setup_notes and integ.auth_type == 'oauth2' %}
+    <div class="panel"><h3>Notas</h3><p class="muted small">{{ integ.setup_notes }}</p></div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

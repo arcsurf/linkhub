@@ -1,55 +1,94 @@
 # LinkHub
 
-Hub de integraciones **auto-hospedado**: corriendo en una VM tuya en Proxmox. Expone un **servidor MCP** (streamable HTTP) que Hermes, Claude Code o
-cualquier cliente MCP usan para publicar en LinkedIn, Instagram y GitHub. Las credenciales quedan **en tu red**,
-cifradas en disco, y nunca pasan por un tercero.
+Hub de integraciones **auto-hospedado**. Expone un **servidor MCP** (streamable HTTP) que Hermes, Claude Code o
+cualquier cliente MCP usan para trabajar con Gmail, Drive, Calendar, Outlook, LinkedIn, Instagram, X y muchas apps
+más. Las credenciales quedan **en tu infraestructura**, cifradas, y nunca pasan por un tercero.
+
+Hoy corre en una VM de Proxmox con SQLite. Está diseñado para pasar a la nube sin reescribir nada: PostgreSQL,
+varias réplicas sin estado y multi-tenant desde el modelo de datos.
 
 ## Qué incluye
 
-- **Servidor MCP** en `/mcp`, protegido con API key. Tiene las mismas herramientas que ClawLink, con prefijo `linkhub_`:
-  `list_integrations`, `search`, `get_integration`, `get_connection`, `connect_app`, `list_actions`, `get_action`,
-  `execute` y `get_execution`.
-- **Panel web** con contraseña. Desde ahí cargás las credenciales de tus apps, conectás cuentas por OAuth,
-  desconectás y ves el historial de ejecuciones.
+- **Servidor MCP** en `/mcp`, protegido con API key. Herramientas con prefijo `linkhub_`: `list_integrations`,
+  `search`, `get_integration`, `get_connection`, `connect_app`, `list_actions`, `get_action`, `execute` y
+  `get_execution`.
+- **Panel web**:
+  - **Conexiones**: catálogo por sección (Google, Microsoft, Redes sociales…), con buscador (Ctrl+K) y estado de
+    cada app.
+  - **Instalar**: configuración para Hermes y Claude Code, y gestión de API keys.
+  - **Registros**: historial de ejecuciones con filtros.
+  - **Configuración**: estado de las apps OAuth de la plataforma (solo lectura).
 - **Seguridad**:
-  - Las credenciales se cifran con Fernet (AES + HMAC).
-  - Las escrituras y los borrados exigen `confirm=true`.
-  - `idempotency_key` evita publicar dos veces.
-  - Los `state` de OAuth son de un solo uso y vencen a los 10 minutos.
-  - Los formularios tienen protección CSRF y el login se bloquea tras 5 intentos fallidos.
-- **Renovación automática** del token de Instagram, que dura 60 días y se renueva cuando faltan 7.
-- **HTTPS** con Caddy, usando su CA interna en la LAN o Let's Encrypt si tenés dominio público.
+  - Las credenciales se cifran con Fernet y se pueden rotar las claves.
+  - Las API keys se guardan hasheadas.
+  - Las escrituras y los borrados exigen `confirm=true`, e `idempotency_key` evita duplicar publicaciones.
+  - Los `state` de OAuth son de un solo uso y se usa PKCE donde el proveedor lo soporta.
+  - CSRF, CSP estricta y bloqueo del login tras 5 intentos fallidos.
+- **Renovación automática de tokens** (refresh tokens de Google, Microsoft, X, Reddit, Pinterest; token largo de
+  Instagram).
 
-### Integraciones
+## Integraciones
 
-| App | Autenticación | Acciones |
-|---|---|---|
-| LinkedIn | OAuth 2.0 (tu app) | `get_my_info`, `create_linked_in_post` (texto, hashtags reales, imágenes), `delete_post` |
-| Instagram | OAuth (Instagram Login, tu app de Meta) | `get_user_info`, `get_ig_user_content_publishing_limit`, `post_ig_user_media`, `post_ig_user_media_publish`, `publish_photo` |
-| GitHub | Token personal | `get_me`, `list_repos`, `list_issues`, `create_issue` |
+| Sección | App | Proveedor OAuth | Acciones |
+|---|---|---|---|
+| Google | Gmail | google | `list_messages`, `get_message`, `send_email`, `create_draft`, `trash_message` |
+| Google | Google Drive | google | `list_files`, `get_file`, `upload_file`, `create_folder`, `trash_file` |
+| Google | Google Calendar | google | `list_calendars`, `list_events`, `create_event`, `delete_event` |
+| Google | Google Sheets | google | `get_spreadsheet`, `get_values`, `append_rows`, `update_values`, `create_spreadsheet` |
+| Google | Google Docs | google | `get_document`, `create_document`, `append_text` |
+| Google | Google Tasks | google | `list_task_lists`, `list_tasks`, `create_task`, `complete_task` |
+| Microsoft | Outlook | microsoft | `list_messages`, `get_message`, `send_mail`, `list_events`, `create_event` |
+| Microsoft | OneDrive | microsoft | `list_files`, `get_file`, `upload_file`, `create_folder` |
+| Microsoft | Excel | microsoft | `list_worksheets`, `get_range`, `update_range`, `append_rows` |
+| Microsoft | To Do | microsoft | `list_task_lists`, `list_tasks`, `create_task`, `complete_task` |
+| Social | LinkedIn | linkedin | `get_my_info`, `create_linked_in_post`, `delete_post` |
+| Social | Instagram | instagram | `get_user_info`, `get_ig_user_content_publishing_limit`, `post_ig_user_media`, `post_ig_user_media_publish`, `publish_photo` |
+| Social | Facebook Pages | meta | `list_pages`, `create_page_post`, `delete_page_post` |
+| Social | YouTube | google | `get_my_channel`, `list_my_videos`, `update_video_metadata` |
+| Social | X (Twitter) | x | `get_me`, `create_post`, `delete_post` |
+| Social | Reddit | reddit | `get_me`, `submit_post`, `list_my_posts`, `delete_post` |
+| Social | Pinterest | pinterest | `list_boards`, `create_pin`, `delete_pin` |
+| Social | Postiz | postiz | `list_integrations`, `create_post` |
+| Desarrollo | GitHub | github | `get_me`, `list_repos`, `list_issues`, `create_issue` |
 
-Para sumar otra app, creá un módulo en `app/integrations/` con un objeto `INTEGRATION` y registralo en
-`app/integrations/__init__.py`. Usá `github.py` como modelo si la app se conecta con API key, o `linkedin.py` si usa OAuth.
+En el panel también aparecen, como **Pronto**, otras apps del catálogo (Slides, Meet, Teams, SharePoint, TikTok,
+Notion, Slack…). Se listan en `app/integrations/_catalog.py`. Para sumar una, seguí
+[docs/agregar-integracion.md](docs/agregar-integracion.md).
 
-## Diferencia clave con ClawLink
+## Conectar una app: solo iniciar sesión
 
-ClawLink usa **sus** apps de LinkedIn y Meta, ya aprobadas. Auto-hospedado, cada app la registrás **vos**,
-una sola vez y sin costo:
+Para el usuario, conectar una app es tocar **+** en **Conexiones**. LinkHub lo manda a la página de inicio de sesión
+del proveedor (Google, Microsoft, LinkedIn…), autoriza ahí y vuelve con la cuenta conectada. LinkHub nunca ve la
+contraseña, y en el panel **no se escriben credenciales**: ni client secrets, ni API keys, ni tokens.
 
-- **LinkedIn**: en <https://www.linkedin.com/developers/apps> creá una app. Agregale los productos
-  *Sign In with LinkedIn using OpenID Connect* y *Share on LinkedIn*. Copiá el Client ID y el Client Secret.
-  En *Auth → Authorized redirect URLs* pegá la URL de callback que muestra el panel.
-- **Instagram**: la cuenta tiene que ser **profesional** (Empresa o Creador). En <https://developers.facebook.com/apps>
-  creá una app de tipo *Business* y agregale el producto *Instagram → API setup with Instagram login*.
-  Usá el *Instagram App ID* y el *App Secret*, y cargá la URL de callback en *Business login settings*.
-  Mientras la app esté en modo desarrollo, agregá tu cuenta como *Instagram tester* y aceptá la invitación.
-- **GitHub**: creá un token en <https://github.com/settings/tokens>.
+Para que eso funcione, quien opera LinkHub registra **una vez** una app OAuth por proveedor, y le pasa sus
+credenciales al servidor con variables de entorno. Con una sola app de Google Cloud alcanza para Gmail, Drive,
+Calendar, Sheets, Docs, Tasks y YouTube. Es lo mismo que hace ClawLink con sus propias apps; acá las apps son tuyas.
 
-La URL de callback solo tiene que ser accesible **desde tu navegador**, no desde internet. Meta exige que sea HTTPS:
-para eso está Caddy con su CA interna.
+```bash
+# .env (VM) o gestor de secretos (nube)
+LINKHUB_GOOGLE_CLIENT_ID=...
+LINKHUB_GOOGLE_CLIENT_SECRET=...           # o LINKHUB_GOOGLE_CLIENT_SECRET_FILE=/run/secrets/google
+```
 
-Hay un límite real: Instagram **descarga la imagen desde una URL pública HTTPS**. Las imágenes tienen que estar en
-internet (por ejemplo, un link público de GitHub, Cloudinary o S3); no pueden estar en la VM.
+**Configuración → <proveedor>** muestra la redirect URI para registrar, los nombres exactos de las variables y los
+pasos en el portal del proveedor. Las apps sin proveedor configurado aparecen como "No disponible".
+
+| Proveedor | Variables | Portal | A tener en cuenta |
+|---|---|---|---|
+| Google | `LINKHUB_GOOGLE_*` | console.cloud.google.com | Habilitá cada API. **Publicá la app** ("En producción"): en modo prueba los permisos vencen a los 7 días. |
+| Microsoft | `LINKHUB_MICROSOFT_*` | entra.microsoft.com | Cuentas "de cualquier directorio y personales". El secreto de cliente vence según lo que elijas. |
+| Meta | `LINKHUB_META_*` | developers.facebook.com | Facebook solo permite publicar en **Páginas**, no en perfiles personales. |
+| Instagram | `LINKHUB_INSTAGRAM_*` | developers.facebook.com | La cuenta tiene que ser profesional. Las imágenes tienen que estar en una URL pública HTTPS. |
+| LinkedIn | `LINKHUB_LINKEDIN_*` | linkedin.com/developers/apps | Productos *Sign In with LinkedIn using OpenID Connect* y *Share on LinkedIn*. |
+| X | `LINKHUB_X_*` | developer.x.com | OAuth 2.0, tipo Web App, permisos Read and write. El plan Free tiene un cupo mensual bajo. |
+| Reddit | `LINKHUB_REDDIT_*` | reddit.com/prefs/apps | Tipo "web app". |
+| Pinterest | `LINKHUB_PINTEREST_*` | developers.pinterest.com | Con "Trial access" solo se publica en el sandbox. |
+| GitHub | `LINKHUB_GITHUB_*` | github.com/settings/developers | OAuth App. |
+| Postiz | `LINKHUB_POSTIZ_*` | Postiz → Settings → Developers | Instancia propia: `LINKHUB_POSTIZ_FRONTEND_URL` y `LINKHUB_POSTIZ_API_URL`. |
+
+La redirect URI (`<LINKHUB_BASE_URL>/oauth/callback/<proveedor>`) solo tiene que ser accesible **desde el navegador**
+del usuario, no desde internet. Meta exige HTTPS: para eso está Caddy con su CA interna.
 
 ## Instalación en Proxmox
 
@@ -87,11 +126,9 @@ Después instalá la CA de Caddy como confiable:
 docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt > linkhub-ca.crt
 ```
 
-### 3. Configurar
+### 3. Conectar Hermes
 
-1. Abrí `https://linkhub.lan` e ingresá con la contraseña del panel.
-2. En cada integración, cargá el Client ID y el Secret, y tocá **Conectar cuenta**.
-3. Agregá LinkHub a Hermes con `hermes config set` o editando `mcp_servers` (el panel muestra el bloque listo):
+En el panel, **Instalar** muestra el bloque listo para `~/.hermes/config.yaml`:
 
 ```yaml
 mcp_servers:
@@ -101,26 +138,86 @@ mcp_servers:
       x-linkhub-api-key: "<LINKHUB_API_KEY>"
 ```
 
-En la máquina de Hermes también hay que confiar en la CA de Caddy (`linkhub-ca.crt`). Si no, publicá el puerto
-8080 en `docker-compose.yml` y usá `http://<ip-vm>:8080/mcp` dentro de la LAN.
+En la máquina de Hermes también hay que confiar en la CA de Caddy (`linkhub-ca.crt`). Después: `/reload-mcp`.
+
+## Actualizar desde v1
+
+v2 migra la base sola al arrancar y conserva las cuentas conectadas, el historial y la API key. Las redirect URI de
+LinkedIn e Instagram no cambian, y Hermes no necesita ningún cambio.
+
+Las credenciales de las apps de LinkedIn e Instagram que cargaste desde el panel en v1 siguen funcionando
+(Configuración las muestra como "Configurada (v1)"). Cuando puedas, pasalas a `.env`
+(`LINKHUB_LINKEDIN_CLIENT_ID` / `_CLIENT_SECRET`), que tienen prioridad. Las conexiones de GitHub hechas con
+token personal también siguen andando; las nuevas se hacen por OAuth.
+
+```bash
+cd /opt/linkhub
+cp -a data data.bak-$(date +%F) && cp .env .env.bak-$(date +%F)    # backup
+git pull && docker compose up -d --build
+docker compose logs -f linkhub    # "Base de LinkHub v1 detectada: marcándola como revisión 0001"
+```
+
+## Arquitectura
+
+```
+app/
+  sdk/            API estable para escribir integraciones (Action, Integration, Provider, helpers HTTP/schema)
+  core/           config, cifrado, tenancy, registro automático, servicios (catálogo, OAuth, conexiones, ejecución)
+    db/           SQLAlchemy Core + migraciones Alembic (SQLite o PostgreSQL)
+  providers/<id>/ una app OAuth por proveedor (google, microsoft, meta, instagram, linkedin, reddit, pinterest, x)
+  integrations/<id>/  una carpeta por app: integration.py (metadatos y acciones), actions.py, icon.svg
+  mcp/            servidor MCP (stateless)
+  web/            panel: rutas, plantillas y estáticos (sin CDNs)
+```
+
+- **Modular**: cada integración es una carpeta. El registro la descubre sola y la valida al arrancar: id,
+  proveedor, JSON Schema de cada acción. Con `LINKHUB_INTEGRATIONS` se activan solo algunas.
+- **Sin estado**: sesiones en cookie firmada; estados OAuth, throttle de login y API keys en la base; MCP en modo
+  `stateless_http`. Cualquier réplica atiende cualquier pedido.
+- **Multi-tenant**: todas las tablas tienen `tenant_id` y todas las queries filtran por él. Hoy hay un espacio
+  ("default"). Sumar usuarios es crear tenants y API keys, sin migrar datos.
+
+Más detalle en [docs/agregar-integracion.md](docs/agregar-integracion.md).
+
+## Llevarlo a la nube
+
+1. **Base de datos**: `DATABASE_URL=postgresql+psycopg://…` (RDS, Cloud SQL, Neon, Supabase…).
+2. **Migraciones**: `LINKHUB_AUTO_MIGRATE=false` en las réplicas, y antes de cada deploy:
+   `python -m app.core.db.migrate`.
+3. **Réplicas**: tantas como quieras detrás de un balanceador. Health checks: `/healthz` (vida) y `/readyz` (base).
+4. **Secretos**: `LINKHUB_SECRET_KEY(S)`, `LINKHUB_API_KEY`, `LINKHUB_ADMIN_PASSWORD` y las apps OAuth
+   (`LINKHUB_<PROVEEDOR>_CLIENT_ID` / `_CLIENT_SECRET`, o `_CLIENT_SECRET_FILE`) desde el gestor de secretos de la
+   nube. Las apps OAuth son de la plataforma: todos los tenants las comparten y cada usuario solo inicia sesión.
+   Rotación de la clave de cifrado: `LINKHUB_SECRET_KEYS=<nueva>,<vieja>`.
+5. **Logs**: `LINKHUB_LOG_FORMAT=json`. Incluyen tenant, integración y execution_id, nunca tokens.
+6. **URL pública**: `LINKHUB_BASE_URL=https://tu-dominio`. Actualizá las redirect URI en cada proveedor.
+
+Pendiente para un SaaS completo: registro e inicio de sesión por usuario (hoy el panel usa una contraseña de
+administrador), rate limiting por tenant, y un lock distribuido para renovar tokens que rotan (X) desde varias
+réplicas a la vez.
 
 ## Desarrollo
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest anyio
 .venv/bin/python -m pytest -q
+# mismos tests contra PostgreSQL:
+docker run -d --rm --name lh-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=linkhub -p 55432:5432 postgres:16-alpine
+LINKHUB_TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:55432/linkhub .venv/bin/python -m pytest -q
 ```
 
-Hay dos tipos de tests:
+Panel local, sin Docker:
 
-- **Unitarios**: prueban OAuth, publicaciones, idempotencia, renovación de tokens, cifrado y validaciones contra
-  APIs simuladas.
-- **De punta a punta**: levantan uvicorn y le hablan por MCP real (streamable HTTP) y por el panel.
+```bash
+LINKHUB_SECRET_KEY=$(.venv/bin/python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())") \
+LINKHUB_API_KEY=dev LINKHUB_ADMIN_PASSWORD=dev LINKHUB_BASE_URL=http://localhost:8080 \
+.venv/bin/uvicorn app.main:create_app --factory --port 8080
+```
 
 ## Operación
 
 - Logs: `docker compose logs -f linkhub`.
-- Backup: la carpeta `data/` (SQLite) **más** `.env`. Sin `LINKHUB_SECRET_KEY` las credenciales no se pueden descifrar.
+- Backup: la carpeta `data/` (o tu PostgreSQL) **más** `.env`. Sin `LINKHUB_SECRET_KEY` las credenciales no se pueden
+  descifrar.
 - Actualizar: `git pull && docker compose up -d --build`.
-- Las versiones de las APIs se configuran con `LINKHUB_LINKEDIN_VERSION` (formato AAAAMM, caduca a los ~12 meses)
-  y `LINKHUB_IG_GRAPH_VERSION` en `.env`.
+- Las versiones de las APIs se configuran en `.env` (ver `.env.example`).
