@@ -35,7 +35,12 @@ def server(tmp_path_factory):
         "LINKHUB_ADMIN_PASSWORD": "e2e-admin",
         "LINKHUB_BASE_URL": f"http://127.0.0.1:{port}",
         "LINKHUB_DATA_DIR": str(tmp_path_factory.mktemp("data")),
+        "LINKHUB_LINKEDIN_CLIENT_ID": "abc",
+        "LINKHUB_LINKEDIN_CLIENT_SECRET": "s3cr3t",
     }
+    if os.environ.get("LINKHUB_TEST_DATABASE_URL"):
+        from .conftest import fresh_db_url
+        env["DATABASE_URL"] = fresh_db_url()
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:create_app", "--factory", "--host", "127.0.0.1", "--port", str(port)],
         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -71,7 +76,7 @@ def test_mcp_tools_over_streamable_http(server):
                         "linkhub_connect_app", "linkhub_get_execution"} <= tools
                 res = await session.call_tool("linkhub_list_integrations", {})
                 data = json.loads(res.content[0].text)
-                assert {i["integration_id"] for i in data["items"]} == {"linkedin", "instagram", "github"}
+                assert {"linkedin", "instagram", "github"} <= {i["integration_id"] for i in data["items"]}
                 res = await session.call_tool("linkhub_execute", {"integration_id": "github", "action_id": "get_me"})
                 err = json.loads(res.content[0].text)
                 assert err["error"]["code"] == "not_connected"
@@ -80,26 +85,71 @@ def test_mcp_tools_over_streamable_http(server):
     anyio.run(run)
 
 
+def _csrf(html: str) -> str:
+    return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
+
+
+def _login(c: httpx.Client) -> httpx.Response:
+    r = c.get("/")
+    assert "Contraseña del panel" in r.text
+    return c.post("/login", data={"password": "e2e-admin", "csrf_token": _csrf(r.text)})
+
+
 def test_panel_login_and_pages(server):
     with httpx.Client(base_url=server, follow_redirects=True) as c:
         r = c.get("/")
-        assert "Contraseña del panel" in r.text
-        token = re.search(r'name="csrf_token" value="([^"]+)"', r.text).group(1)
-        bad = c.post("/login", data={"password": "nope", "csrf_token": token})
+        bad = c.post("/login", data={"password": "nope", "csrf_token": _csrf(r.text)})
         assert "Contraseña incorrecta" in bad.text
-        token = re.search(r'name="csrf_token" value="([^"]+)"', bad.text).group(1)
-        ok = c.post("/login", data={"password": "e2e-admin", "csrf_token": token})
-        assert "Integraciones" in ok.text and "x-linkhub-api-key" in ok.text
-        page = c.get("/integrations/linkedin")
-        assert "/oauth/callback/linkedin" in page.text
-        token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
-        saved = c.post("/integrations/linkedin/app", data={"client_id": "abc", "client_secret": "s3cr3t", "csrf_token": token})
-        assert "guardadas" in saved.text and "s3cr3t" not in saved.text
-        redirect = c.get("/connect/linkedin", follow_redirects=False)
+        ok = c.post("/login", data={"password": "e2e-admin", "csrf_token": _csrf(bad.text)})
+        assert "Conexiones" in ok.text and 'id="app-search"' in ok.text
+        assert "/integrations/gmail" in ok.text and "Pronto" in ok.text
+
+        # ningún formulario pide credenciales
+        for path in ("/", "/integrations/linkedin", "/integrations/gmail", "/settings", "/settings/providers/google"):
+            html = c.get(path).text
+            assert 'name="client_secret"' not in html and 'name="client_id"' not in html and 'type="password"' not in html
+        assert "s3cr3t" not in c.get("/settings/providers/linkedin").text
+        assert c.post("/settings/providers/linkedin", data={"client_id": "x"}).status_code in (404, 405)
+
+        # proveedor configurado en el servidor: "+" va directo al login de LinkedIn
+        assert 'href="/connect/linkedin?next=/"' in ok.text
+        redirect = c.get("/connect/linkedin?next=/", follow_redirects=False)
         assert redirect.status_code == 303
         assert redirect.headers["location"].startswith("https://www.linkedin.com/oauth/v2/authorization?")
         assert "client_id=abc" in redirect.headers["location"]
-        # sin CSRF no se puede borrar ni guardar nada
-        nocsrf = c.post("/integrations/linkedin/app", data={"client_id": "evil", "client_secret": "x"})
-        assert c.get("/integrations/linkedin").text.count('value="abc"') == 1
-        assert c.get("/executions").status_code == 200
+        # proveedor sin configurar: no se puede conectar y se explica por qué
+        gmail = c.get("/integrations/gmail")
+        assert "Todavía no disponible" in gmail.text and "/connect/gmail" not in gmail.text
+        assert "LINKHUB_GOOGLE_CLIENT_ID" in c.get("/settings/providers/google").text
+        back = c.get("/connect/gmail")
+        assert str(back.url).endswith("/integrations/gmail") and "no está disponible" in back.text
+
+        assert c.get("/settings").status_code == 200
+        assert c.get("/logs").status_code == 200
+        assert c.get("/executions").url.path == "/logs"
+        icon = c.get("/icons/gmail.svg")
+        assert icon.status_code == 200 and icon.headers["content-type"].startswith("image/svg+xml")
+        assert "content-security-policy" in c.get("/").headers
+
+
+def test_api_keys_from_panel(server):
+    with httpx.Client(base_url=server, follow_redirects=True) as c:
+        _login(c)
+        page = c.get("/install")
+        assert "x-linkhub-api-key" in page.text and "claude mcp add" in page.text
+        created = c.post("/install/keys", data={"name": "test", "csrf_token": _csrf(page.text)})
+        key = re.search(r'id="new-key">([^<]+)<', created.text).group(1)
+        assert key.startswith("lhk_")
+        assert key not in c.get("/install").text  # se muestra una sola vez
+        ok = httpx.post(f"{server}/mcp", headers={"x-linkhub-api-key": key, "accept": "application/json, text/event-stream"},
+                        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        assert ok.status_code == 200
+        key_id = re.findall(r'/install/keys/(\d+)/revoke', created.text)[-1]
+        c.post(f"/install/keys/{key_id}/revoke", data={"csrf_token": _csrf(created.text)})
+        denied = httpx.post(f"{server}/mcp", headers={"x-linkhub-api-key": key},
+                            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        assert denied.status_code == 401
+
+
+def test_readyz(server):
+    assert httpx.get(f"{server}/readyz").json() == {"status": "ready"}
