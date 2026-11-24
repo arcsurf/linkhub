@@ -63,9 +63,20 @@ class Hub:
             "can_execute": bool(default and default["status"] == "healthy"),
             "needs_reauth": bool(default and default["status"] == "needs_reauth"),
             "health_reason": default["health_reason"] if default else None,
+            "last_oauth_event": self._event(integ.id),
             "connections": [{"id": c["id"], "label": c["label"], "is_default": c["is_default"], "status": c["status"]}
                             for c in conns],
         }
+
+    def _event(self, integration_id: str) -> dict[str, Any] | None:
+        ev = self.store.get_event(integration_id)
+        if ev:
+            ev["at_utc"] = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(ev["at"]))
+        return ev
+
+    def record_oauth_event(self, integration_id: str, kind: str, message: str) -> None:
+        (log.warning if kind != "connected" else log.info)("OAuth %s %s: %s", integration_id, kind, message)
+        self.store.set_event(integration_id, kind, message)
 
     def list_integrations(self, connected_only: bool = False) -> dict[str, Any]:
         items = []
@@ -149,10 +160,20 @@ class Hub:
                 "instructions": "Abrí el link en el navegador (sesión iniciada en el panel) y autorizá el acceso."}
 
     async def oauth_callback(self, integration_id: str, code: str, state: str) -> dict[str, Any]:
+        try:
+            res = await self._oauth_callback(integration_id, code, state)
+        except HubError as exc:
+            self.record_oauth_event(integration_id, exc.code, f"{exc.message} {json.dumps(exc.details, ensure_ascii=False, default=str)[:1500]}")
+            raise
+        self.record_oauth_event(integration_id, "connected", f"Conectado: {res['account_label']}")
+        return res
+
+    async def _oauth_callback(self, integration_id: str, code: str, state: str) -> dict[str, Any]:
         integ = self._integration(integration_id)
         saved = self.store.pop_oauth_state(state)
         if not saved or saved["integration"] != integ.id:
-            raise HubError("invalid_state", "El enlace de autorización venció o no es válido; empezá de nuevo")
+            raise HubError("invalid_state", "El enlace de autorización venció, ya se usó o no es válido; empezá de nuevo "
+                           "desde 'Conectar cuenta' en el panel")
         app = self.store.get_oauth_app(integ.id)
         if not app or not integ.oauth:
             raise HubError("needs_app_credentials", "Faltan las credenciales de la app")

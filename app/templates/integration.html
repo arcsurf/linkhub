@@ -50,6 +50,13 @@
 </div>
 {% endif %}
 
+{% if state.last_oauth_event %}
+<div class="flash {{ 'ok' if state.last_oauth_event.kind == 'connected' else 'error' }}">
+  Último intento de conexión ({{ state.last_oauth_event.at_utc }} UTC) · <code>{{ state.last_oauth_event.kind }}</code><br>
+  {{ state.last_oauth_event.message }}
+</div>
+{% endif %}
+
 <h2>Cuentas conectadas</h2>
 <div class="card">
   {% if connections %}
