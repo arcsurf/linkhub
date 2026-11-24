@@ -2,9 +2,9 @@
 {% block title %}Configuración · LinkHub{% endblock %}
 {% block topbar %}<span class="title">Configuración</span>{% endblock %}
 {% block content %}
-<h1>Apps OAuth de la plataforma</h1>
-<p class="muted">Para que cada usuario solo tenga que <strong>iniciar sesión</strong>, LinkHub usa una app OAuth por proveedor.
-  Se configuran una vez en el servidor, con variables de entorno: nunca se escriben credenciales en el panel.</p>
+<h1>Apps OAuth</h1>
+<p class="muted">LinkHub se conecta con <strong>tus propias</strong> apps OAuth. Cada proveedor se configura una sola vez y sirve
+  para todas sus apps; después, conectar una cuenta es solo iniciar sesión.</p>
 
 <div class="panel flush">
   <div class="table-scroll"><table>
@@ -13,10 +13,10 @@
     <tr>
       <td><strong>{{ x.p.name }}</strong></td>
       <td><div class="chips">{% for i in x.integrations %}<a class="chip" href="/integrations/{{ i.id }}"><img src="/icons/{{ i.id }}.svg" alt="">{{ i.name }}</a>{% endfor %}</div></td>
-      <td>{% if x.source == 'env' %}<span class="badge ok">Configurada</span>
-          {% elif x.source == 'legacy' %}<span class="badge warn" title="Cargada desde el panel en una versión anterior">Configurada (v1)</span>
+      <td>{% if x.source == 'env' %}<span class="badge ok">Servidor</span>
+          {% elif x.source == 'panel' %}<span class="badge ok">Configurada</span>
           {% else %}<span class="badge">Sin configurar</span>{% endif %}</td>
-      <td class="actions"><a class="btn secondary sm" href="/settings/providers/{{ x.p.id }}">Detalles</a></td>
+      <td class="actions"><a class="btn {{ 'secondary' if x.source else '' }} sm" href="/settings/providers/{{ x.p.id }}">{{ 'Editar' if x.source else 'Configurar' }}</a></td>
     </tr>
     {% endfor %}
   </table></div>

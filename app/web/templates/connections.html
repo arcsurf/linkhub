@@ -11,23 +11,31 @@
   <span class="keys"><kbd>Ctrl</kbd><kbd>K</kbd></span>
 </div>
 
+{% if public %}
+<div class="section-label">Datos públicos</div>
+<a class="public-strip" href="/public">
+  <span class="mini-icons">{% for c in public[:8] %}<img src="/icons/{{ c.id }}.svg" alt="" loading="lazy">{% endfor %}</span>
+  <span>{{ public | length }} conectores funcionan sin login</span><span aria-hidden="true">→</span>
+</a>
+{% endif %}
+
 {% for section in sections %}
 <section data-section>
   <div class="section-label">{{ section.label }}</div>
   <div class="grid">
     {% for c in section["items"] %}
     {% if c.available %}
-    <div class="card {{ 'off' if c.status == 'needs_setup' }}" data-search="{{ c.name }} {{ c.id }} {{ section.label }} {{ c.keywords }}">
+    <div class="card" data-search="{{ c.name }} {{ c.id }} {{ section.label }} {{ c.keywords }}">
       <a class="card-main" href="/integrations/{{ c.id }}">
         <img src="/icons/{{ c.id }}.svg" alt="" loading="lazy">
         <span class="name">{{ c.name }}
           {% if c.label %}<small>{{ c.label }}{% if c.count > 1 %} · +{{ c.count - 1 }}{% endif %}</small>
-          {% elif c.status == 'needs_setup' %}<small>No disponible</small>{% endif %}
+          {% elif c.status == 'needs_setup' %}<small>Falta configurar</small>{% endif %}
         </span>
       </a>
       {% if c.status == 'healthy' %}<a class="state healthy" href="/integrations/{{ c.id }}" title="Conectada" aria-label="{{ c.name }}: conectada">✓</a>
       {% elif c.status == 'needs_reauth' %}<a class="state needs_reauth" href="/connect/{{ c.id }}?next=/" title="Volver a iniciar sesión" aria-label="Reconectar {{ c.name }}">!</a>
-      {% elif c.status == 'needs_setup' %}<span class="state off" title="Falta configurar la app OAuth del proveedor en el servidor">+</span>
+      {% elif c.status == 'needs_setup' %}<a class="state setup" href="/connect/{{ c.id }}?next=/" title="Configurar la app y conectar" aria-label="Configurar y conectar {{ c.name }}">+</a>
       {% else %}<a class="state add" href="/connect/{{ c.id }}?next=/" title="Iniciar sesión en {{ c.name }}" aria-label="Conectar {{ c.name }}">+</a>{% endif %}
     </div>
     {% else %}

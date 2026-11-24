@@ -47,22 +47,29 @@ class Executor:
             prev = self.repo.find_execution_by_idempotency(tenant, integ.id, action.id, idem)
             if prev and prev["status"] == "succeeded":
                 return {**prev, "replayed": True}
-        cid = int(connection_id) if connection_id not in (None, "") else None
-        conn = self.repo.get_connection(tenant, integ.id, cid)
-        if not conn:
-            raise HubError("not_connected", f"{integ.name} no está conectado",
-                           connect_url=self.connections.connect_url(integ))
-        creds = await self.connections.fresh_credentials(integ, conn)
+        if integ.auth_type == "none":
+            # Datos públicos: no hay cuenta ni credenciales del usuario.
+            conn: dict[str, Any] | None = None
+            creds: dict[str, Any] = {}
+        else:
+            cid = int(connection_id) if connection_id not in (None, "") else None
+            conn = self.repo.get_connection(tenant, integ.id, cid)
+            if not conn:
+                raise HubError("not_connected", f"{integ.name} no está conectado",
+                               connect_url=self.connections.connect_url(integ))
+            creds = await self.connections.fresh_credentials(integ, conn)
+        conn_id = conn["id"] if conn else None
 
-        exec_id = self.repo.start_execution(tenant, integ.id, action.id, conn["id"], payload, idem)
+        exec_id = self.repo.start_execution(tenant, integ.id, action.id, conn_id, payload, idem)
         started = time.time()
         ctx = ActionContext(self.connections.http, creds,
-                            lambda c: self.repo.update_credentials(tenant, conn["id"], c))
+                            (lambda c: self.repo.update_credentials(tenant, conn_id, c)) if conn else (lambda c: None))
         log_extra = {"integration": integ.id, "action": action.id, "execution_id": exec_id}
         try:
             output = await action.handler(ctx, payload)
         except AuthExpired as exc:
-            self.repo.set_health(tenant, conn["id"], "needs_reauth", str(exc))
+            if conn:
+                self.repo.set_health(tenant, conn_id, "needs_reauth", str(exc))
             self.repo.finish_execution(exec_id, "failed", error=str(exc))
             log.warning("Ejecución fallida: token vencido", extra=log_extra)
             raise HubError("needs_reauth", str(exc), execution_id=exec_id, details=exc.details,
@@ -79,11 +86,11 @@ class Executor:
                            execution_id=exec_id, retryable=True) from exc
         self.repo.finish_execution(exec_id, "succeeded", output=output)
         log.info("Ejecución OK", extra=log_extra)
-        if conn["status"] != "healthy":
-            self.repo.set_health(tenant, conn["id"], "healthy")
+        if conn and conn["status"] != "healthy":
+            self.repo.set_health(tenant, conn_id, "healthy")
         result: dict[str, Any] = {
             "execution_id": exec_id, "status": "succeeded", "integration_id": integ.id, "action_id": action.id,
-            "connection_id": conn["id"], "started_at": started, "finished_at": time.time(),
+            "connection_id": conn_id, "started_at": started, "finished_at": time.time(),
         }
         dumped = json.dumps(output, ensure_ascii=False, default=str)
         if len(dumped) > MAX_INLINE_RESULT_CHARS:

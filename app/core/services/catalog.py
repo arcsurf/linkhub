@@ -53,6 +53,10 @@ class CatalogService:
         return {**ev, "at_utc": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(ev["at"]))}
 
     def connection_state(self, integ: Integration) -> dict[str, Any]:
+        if integ.auth_type == "none":
+            return {"integration_id": integ.id, "connected": True, "state": "public", "account_label": None,
+                    "can_execute": True, "needs_reauth": False, "health_reason": None, "last_oauth_event": None,
+                    "connections": [], "note": "Datos públicos: no requiere conectar ninguna cuenta"}
         conns = self.repo.list_connections(current_tenant(), integ.id)
         default = conns[0] if conns else None
         return {
@@ -76,11 +80,12 @@ class CatalogService:
         items = []
         for integ in self.registry.integrations.values():
             conn = summary.get(integ.id)
-            if connected_only and not conn:
+            public = integ.auth_type == "none"
+            if connected_only and not conn and not public:
                 continue
-            state = conn["status"] if conn else ("not_connected" if self.app_ready(integ, apps)
-                                                  else "needs_app_credentials")
-            items.append({**integ.summary(), "connected": bool(conn), "connection_state": state,
+            state = ("public" if public else conn["status"] if conn
+                     else ("not_connected" if self.app_ready(integ, apps) else "needs_app_credentials"))
+            items.append({**integ.summary(), "connected": bool(conn) or public, "connection_state": state,
                           "account_label": conn["label"] if conn else None})
         return {"items": items, "total": len(items)}
 
@@ -117,7 +122,7 @@ class CatalogService:
                 score = sum(w in text for w in words) + sum(w in base for w in words)
                 if score:
                     hits.append((score, {"kind": "action", "integration_id": integ.id, **a.summary(),
-                                         "connected": integ.id in connected}))
+                                         "connected": integ.id in connected or integ.auth_type == "none"}))
         hits.sort(key=lambda x: -x[0])
         return {"items": [h for _, h in hits[:20]]}
 
@@ -129,6 +134,8 @@ class CatalogService:
         apps = self.apps.configured()
         cards: dict[str, list[dict[str, Any]]] = {k: [] for k in CATEGORY_LABELS}
         for integ in self.registry.integrations.values():
+            if integ.auth_type == "none":
+                continue  # van en la pantalla "Datos públicos"
             conn = summary.get(integ.id)
             status = conn["status"] if conn else ("ready" if self.app_ready(integ, apps) else "needs_setup")
             cards[integ.category].append({
@@ -138,6 +145,8 @@ class CatalogService:
                 "provider": integ.provider, "keywords": " ".join(integ.keywords),
             })
         for p in self.registry.planned:
+            if p.category == "public":
+                continue
             cards[p.category].append({"id": p.id, "name": p.name, "color": p.color, "icon": False,
                                       "status": "planned", "available": False, "description": "",
                                       "label": None, "count": 0, "provider": None, "keywords": ""})
@@ -147,3 +156,12 @@ class CatalogService:
             if items:
                 out.append({"id": key, "label": label, "items": items})
         return out
+
+    def public_items(self) -> list[dict[str, Any]]:
+        """Conectores de datos públicos (sin login) para la pantalla "Datos públicos"."""
+        items = [{"id": i.id, "name": i.name, "description": i.description, "color": i.color,
+                  "actions": len(i.actions), "keywords": " ".join(i.keywords), "available": True}
+                 for i in self.registry.integrations.values() if i.auth_type == "none"]
+        items += [{"id": p.id, "name": p.name, "description": "", "color": p.color, "actions": 0, "keywords": "",
+                   "available": False} for p in self.registry.planned if p.category == "public"]
+        return sorted(items, key=lambda c: (not c["available"], c["name"].lower()))

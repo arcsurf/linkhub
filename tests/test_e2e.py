@@ -104,25 +104,38 @@ def test_panel_login_and_pages(server):
         assert "Conexiones" in ok.text and 'id="app-search"' in ok.text
         assert "/integrations/gmail" in ok.text and "Pronto" in ok.text
 
-        # ningún formulario pide credenciales
-        for path in ("/", "/integrations/linkedin", "/integrations/gmail", "/settings", "/settings/providers/google"):
-            html = c.get(path).text
-            assert 'name="client_secret"' not in html and 'name="client_id"' not in html and 'type="password"' not in html
-        assert "s3cr3t" not in c.get("/settings/providers/linkedin").text
-        assert c.post("/settings/providers/linkedin", data={"client_id": "x"}).status_code in (404, 405)
-
-        # proveedor configurado en el servidor: "+" va directo al login de LinkedIn
+        # LinkedIn está definido por variables de entorno: se muestra, pero no se edita ni se filtra el secret
+        li = c.get("/settings/providers/linkedin").text
+        assert "Definida en el servidor" in li and 'name="client_secret"' not in li and "s3cr3t" not in li
+        # proveedor configurado: "+" va directo al login de LinkedIn
         assert 'href="/connect/linkedin?next=/"' in ok.text
         redirect = c.get("/connect/linkedin?next=/", follow_redirects=False)
         assert redirect.status_code == 303
         assert redirect.headers["location"].startswith("https://www.linkedin.com/oauth/v2/authorization?")
         assert "client_id=abc" in redirect.headers["location"]
-        # proveedor sin configurar: no se puede conectar y se explica por qué
-        gmail = c.get("/integrations/gmail")
-        assert "Todavía no disponible" in gmail.text and "/connect/gmail" not in gmail.text
-        assert "LINKHUB_GOOGLE_CLIENT_ID" in c.get("/settings/providers/google").text
-        back = c.get("/connect/gmail")
-        assert str(back.url).endswith("/integrations/gmail") and "no está disponible" in back.text
+
+        # Google sin configurar: "+" lleva a configurar la app desde el panel y después vuelve a la app
+        to_settings = c.get("/connect/gmail")
+        assert to_settings.url.path == "/settings/providers/google"
+        assert "/oauth/callback/google" in to_settings.text and 'type="password"' in to_settings.text
+        saved = c.post("/settings/providers/google", data={"client_id": "gcid", "client_secret": "gsecret",
+                                                            "csrf_token": _csrf(to_settings.text)})
+        assert saved.url.path == "/integrations/gmail" and "guardada" in saved.text
+        assert "gsecret" not in c.get("/settings/providers/google").text  # el secret no se vuelve a mostrar
+        go = c.get("/connect/gmail", follow_redirects=False)
+        assert go.headers["location"].startswith("https://accounts.google.com/o/oauth2/v2/auth?")
+        assert "client_id=gcid" in go.headers["location"]
+        # sin CSRF no se pisa nada
+        c.post("/settings/providers/google", data={"client_id": "evil", "client_secret": "x"})
+        assert 'value="gcid"' in c.get("/settings/providers/google").text
+
+        # datos públicos
+        pub = c.get("/public")
+        assert "Wikipedia" in pub.text and "/integrations/open_meteo" in pub.text
+        assert "conectores funcionan sin login" in ok.text
+        wiki = c.get("/integrations/wikipedia").text
+        assert "no hace falta conectar nada" in wiki and "Cuentas conectadas" not in wiki
+        assert "/integrations/wikipedia" not in c.get("/").text.split("conectores funcionan sin login")[1]
 
         assert c.get("/settings").status_code == 200
         assert c.get("/logs").status_code == 200

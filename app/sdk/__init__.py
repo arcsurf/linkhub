@@ -16,7 +16,7 @@ import httpx
 
 SideEffect = Literal["read", "write", "delete"]
 AuthType = Literal["oauth2", "api_key", "none"]
-Category = Literal["google", "microsoft", "social", "productivity", "developer", "other"]
+Category = Literal["google", "microsoft", "social", "productivity", "developer", "other", "public"]
 
 CATEGORY_LABELS: dict[str, str] = {
     "google": "Google",
@@ -25,6 +25,7 @@ CATEGORY_LABELS: dict[str, str] = {
     "productivity": "Productividad",
     "developer": "Desarrollo",
     "other": "Otras",
+    "public": "Datos públicos",   # conectores sin login (auth_type="none"): no se conectan, se usan directo
 }
 
 

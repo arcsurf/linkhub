@@ -7,35 +7,49 @@
 <div class="app-head">
   <div class="grow">
     <h1>App OAuth de {{ p.name }}</h1>
-    <div class="muted">Sirve para: {% for i in integrations %}<a href="/integrations/{{ i.id }}">{{ i.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</div>
+    <div class="muted">Se configura una vez y sirve para: {% for i in integrations %}<a href="/integrations/{{ i.id }}">{{ i.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</div>
   </div>
-  {% if source == 'env' %}<span class="badge ok"><span class="dot"></span>Configurada</span>
-  {% elif source == 'legacy' %}<span class="badge warn"><span class="dot"></span>Configurada (v1)</span>
+  {% if source == 'env' %}<span class="badge ok"><span class="dot"></span>Definida en el servidor</span>
+  {% elif source == 'panel' %}<span class="badge ok"><span class="dot"></span>Configurada</span>
   {% else %}<span class="badge"><span class="dot"></span>Sin configurar</span>{% endif %}
 </div>
-
-{% if source == 'legacy' %}
-<div class="flash error">Estas credenciales se cargaron desde el panel en una versión anterior y siguen funcionando.
-  Pasalas a las variables de entorno de abajo cuando puedas; las del entorno tienen prioridad.</div>
-{% endif %}
 
 <div class="cols">
   <div>
     <div class="panel">
       <h3>1. Redirect URI</h3>
-      <p class="muted small">Registrala tal cual en la app de {{ p.name }}.</p>
+      <p class="muted small">Registrala tal cual en la app de {{ p.name }}. Tiene que ser accesible desde tu navegador, no desde internet.</p>
       <div class="copy-field"><code id="redirect-uri">{{ callback_url }}</code><button class="btn secondary" type="button" data-copy="redirect-uri">Copiar</button></div>
     </div>
+
     <div class="panel">
-      <h3>2. Variables de entorno del servidor</h3>
-      <p class="muted small">En la VM van en <code>.env</code>; en la nube, en el gestor de secretos. También se acepta
-        <code>{{ env_names[1] }}_FILE</code> con la ruta a un archivo (Docker/Kubernetes secrets).</p>
-      <div class="pre-wrap"><pre id="env-vars">{{ env_names[0] }}=&lt;client id&gt;
-{{ env_names[1] }}=&lt;client secret&gt;</pre><button class="btn secondary sm" type="button" data-copy="env-vars">Copiar</button></div>
-      <p class="muted small">Después reiniciá LinkHub (<code>docker compose up -d</code>). Los usuarios solo van a tener que
-        tocar <strong>+</strong> e iniciar sesión.</p>
+      <h3>2. Credenciales de la app</h3>
+      {% if source == 'env' %}
+      <p class="muted">Las define el servidor con <code>{{ env_names[0] }}</code> y <code>{{ env_names[1] }}</code>, que tienen prioridad
+        sobre el panel. Client ID en uso: <code>{{ client_id }}</code></p>
+      {% else %}
+      <form method="post" action="/settings/providers/{{ p.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <label for="client_id">Client ID</label>
+        <input id="client_id" name="client_id" value="{{ client_id }}" required autocomplete="off" spellcheck="false">
+        <label for="client_secret">Client secret {% if source == 'panel' %}<span class="muted">(guardado; dejalo vacío para mantenerlo)</span>{% endif %}</label>
+        <input id="client_secret" name="client_secret" type="password" autocomplete="new-password" {% if not source %}required{% endif %}>
+        <p class="row"><button class="btn" type="submit">Guardar</button>
+          <span class="muted small">Se guarda cifrado y no se vuelve a mostrar.{% if after %} Después volvés a conectar la app.{% endif %}</span></p>
+      </form>
+      {% endif %}
     </div>
+
+    {% if source == 'panel' %}
+    <form method="post" action="/settings/providers/{{ p.id }}/delete" data-confirm="¿Borrar las credenciales de la app de {{ p.name }}? Las cuentas conectadas no se borran.">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button class="btn danger sm" type="submit">Borrar credenciales de la app</button>
+    </form>
+    {% endif %}
+    <p class="muted small">En la nube también podés definirlas como variables de entorno o secretos:
+      <code>{{ env_names[0] }}</code> y <code>{{ env_names[1] }}</code> (o <code>{{ env_names[1] }}_FILE</code>).</p>
   </div>
+
   <aside class="side">
     <div class="panel">
       <h3>Cómo crear la app</h3>

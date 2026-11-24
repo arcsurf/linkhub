@@ -20,8 +20,9 @@ async def connections_page(request: Request):
     h = hub(request)
     sections = h.catalog.sections()
     connected = sum(1 for s in sections for c in s["items"] if c["count"])
+    public = [i for i in h.catalog.public_items() if i["available"]]
     return render(request, "connections.html", active="connections", sections=sections, connected=connected,
-                  total=len(h.registry.integrations))
+                  total=sum(1 for i in h.registry.integrations.values() if i.auth_type != "none"), public=public)
 
 
 @router.get("/integrations/{integration_id}")
@@ -52,9 +53,18 @@ async def connect(request: Request, integration_id: str, next: str = ""):
         return Response("No existe esa integración", status_code=404)
     if next.startswith("/") and not next.startswith("//"):
         request.session["after_connect"] = next
+    if integ.auth_type == "none":
+        return RedirectResponse(f"/integrations/{integ.id}", status_code=303)
     try:
         return RedirectResponse(h.oauth_start_url(integration_id), status_code=303)
     except HubError as exc:
+        if exc.code == "needs_app_credentials" and integ.provider:
+            # Primero configurar la app del proveedor; al guardar, vuelve a la app para conectarla.
+            prov = h.registry.providers[integ.provider]
+            flash(request, "error", f"Antes de conectar {integ.name}, configurá la app OAuth de {prov.name} "
+                                    "(una sola vez para todas sus apps).")
+            request.session["after_provider"] = f"/integrations/{integ.id}"
+            return RedirectResponse(f"/settings/providers/{prov.id}", status_code=303)
         flash(request, "error", exc.message)
         return RedirectResponse(f"/integrations/{integ.id}", status_code=303)
 
