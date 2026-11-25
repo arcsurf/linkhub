@@ -80,6 +80,14 @@ async def oauth_callback(request: Request, provider_id: str, code: str = "", sta
                              "se pidió login y se reintentará el callback", tenant_id=(saved or {}).get("tenant_id"))
     require_login(request)
     back = "/"
+    peek = h.repo.peek_oauth_state(state) if state else None
+    if peek and peek["integration"].startswith("__test__:") and (error or not code):
+        h.repo.pop_oauth_state(state)
+        h.oauth.record_test(provider_id, h.oauth.login_test_result(
+            provider_id, "fail", f"El proveedor devolvió un error al autorizar: {error} {error_description}".strip()),
+            tenant_id=peek["tenant_id"])
+        flash(request, "error", f"La prueba de inicio de sesión falló: {error} {error_description}".strip())
+        return RedirectResponse(f"/settings/providers/{provider_id}#test", status_code=303)
     if error or not code:
         saved = h.repo.pop_oauth_state(state) if state else None
         integ = h.registry.get(saved["integration"]) if saved else None
@@ -96,6 +104,9 @@ async def oauth_callback(request: Request, provider_id: str, code: str = "", sta
         return RedirectResponse(back, status_code=303)
     try:
         res = await h.oauth_callback(provider_id, code.split("#")[0], state)
+        if res.get("test"):
+            flash(request, "ok" if res["status"] == "ok" else "error", res["detail"])
+            return RedirectResponse(f"/settings/providers/{provider_id}#test", status_code=303)
         back = request.session.pop("after_connect", None) or f"/integrations/{res['integration_id']}"
         flash(request, "ok", f"Conectado: {res['account_label'] or 'cuenta #' + str(res['connection_id'])}")
     except HubError as exc:

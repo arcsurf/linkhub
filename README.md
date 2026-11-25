@@ -66,6 +66,13 @@ Notion, Slack…). Se listan en `app/integrations/_catalog.py`. Para sumar una, 
    proveedor, autorizás y volvés con la cuenta conectada. LinkHub nunca ve tu contraseña. Si el proveedor todavía no
    está configurado, el **+** te lleva primero a configurarlo y después vuelve a la app.
 
+**Probar la app** (en la misma pantalla de Configuración):
+- **Probar credenciales**: sin iniciar sesión, le pregunta al proveedor si acepta el Client ID y el secret (canjea un
+  código inválido a propósito) y abre la pantalla de autorización con la redirect URI. Microsoft e Instagram no
+  permiten validarlo así: para ellos usá la otra prueba.
+- **Probar con inicio de sesión**: hace el flujo completo con permisos mínimos, verifica que se obtiene un token y lo
+  descarta. No crea ninguna conexión. Es la prueba definitiva.
+
 En la nube (o si preferís no guardarlas en la base) también se pueden definir como variables de entorno o secretos:
 `LINKHUB_<PROVEEDOR>_CLIENT_ID` y `LINKHUB_<PROVEEDOR>_CLIENT_SECRET` (o `_CLIENT_SECRET_FILE`). Si están definidas,
 tienen prioridad y el panel las muestra como "Definida en el servidor".

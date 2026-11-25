@@ -13,6 +13,7 @@ PROVIDER = Provider(
     token_url=f"https://graph.facebook.com/{GRAPH_VERSION}/oauth/access_token",
     developer_portal="https://developers.facebook.com/apps",
     scope_separator=",",
+    test_scopes=['public_profile'],
     setup_steps=[
         "En developers.facebook.com creá una app de tipo 'Business' (o 'Otro' → Business).",
         "Agregá el producto 'Inicio de sesión con Facebook para empresas' (o 'Facebook Login').",

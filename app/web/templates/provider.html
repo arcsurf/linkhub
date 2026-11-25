@@ -40,6 +40,29 @@
       {% endif %}
     </div>
 
+    {% if source %}
+    <div class="panel" id="test">
+      <h3>3. Probar la app</h3>
+      <p class="muted small"><strong>Probar credenciales</strong> consulta a {{ p.name }} sin iniciar sesión.
+        <strong>Probar con inicio de sesión</strong> hace el flujo completo con permisos mínimos y descarta el token: no crea ninguna conexión.</p>
+      <div class="row">
+        <form method="post" action="/settings/providers/{{ p.id }}/test"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button class="btn secondary" type="submit">Probar credenciales</button></form>
+        <form method="post" action="/settings/providers/{{ p.id }}/test-login"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button class="btn" type="submit">Probar con inicio de sesión</button></form>
+      </div>
+      {% if test %}
+      <p class="small muted">Última prueba ({{ 'con inicio de sesión' if test.kind == 'login' else 'de credenciales' }}) · {{ test.at | ts }} UTC</p>
+      <ul class="action-list">
+        {% for c in test.checks %}
+        <li><div class="row">{% if c.status == 'ok' %}<span class="badge ok">OK</span>{% elif c.status == 'warn' %}<span class="badge warn">Revisar</span>{% else %}<span class="badge err">Falla</span>{% endif %}<strong>{{ c.name }}</strong></div>
+          <div class="muted small">{{ c.detail }}</div></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endif %}
+
     {% if source == 'panel' %}
     <form method="post" action="/settings/providers/{{ p.id }}/delete" data-confirm="¿Borrar las credenciales de la app de {{ p.name }}? Las cuentas conectadas no se borran.">
       <input type="hidden" name="csrf_token" value="{{ csrf }}">

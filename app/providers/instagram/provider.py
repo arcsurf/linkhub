@@ -10,6 +10,7 @@ PROVIDER = Provider(
     developer_portal="https://developers.facebook.com/apps",
     scope_separator=",",
     extra_authorize_params={"enable_fb_login": "0", "force_authentication": "1"},
+    test_scopes=['instagram_business_basic'],
     setup_steps=[
         "Pasá tu cuenta de Instagram a profesional (Empresa o Creador).",
         "En developers.facebook.com creá una app y agregá el producto Instagram → 'API setup with Instagram login'.",

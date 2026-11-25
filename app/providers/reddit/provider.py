@@ -11,6 +11,7 @@ PROVIDER = Provider(
     client_auth="basic",
     base_scopes=["identity"],
     extra_authorize_params={"duration": "permanent"},
+    test_scopes=['identity'],
     setup_steps=[
         "En reddit.com/prefs/apps tocá 'create another app…' y elegí el tipo 'web app'.",
         "En 'redirect uri' pegá la redirect URI de abajo.",

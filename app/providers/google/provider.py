@@ -11,6 +11,7 @@ PROVIDER = Provider(
     base_scopes=["openid", "email", "profile"],
     # offline + consent: Google entrega refresh_token (los access_token duran 1 hora).
     extra_authorize_params={"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true"},
+    test_scopes=['openid', 'email'],
     setup_steps=[
         "En Google Cloud Console creá un proyecto (o usá uno existente).",
         "APIs y servicios → Biblioteca: habilitá las APIs que vayas a usar (Gmail, Drive, Calendar, Sheets, "
