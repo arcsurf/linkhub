@@ -72,7 +72,18 @@ async def check_token_endpoint(http: httpx.AsyncClient, prov: Provider, client_i
         return Check(name, "warn", f"{prov.name} no permite validar el secret sin un inicio de sesión real: usá "
                                    "'Probar con inicio de sesión'.")
     if CLIENT_BAD.search(body) or resp.status_code in (401, 404):
-        return Check(name, "fail", f"{prov.name} rechazó el Client ID o el secret. Respuesta: {body[:300]}")
+        hint = ""
+        if prov.id == "x" and "Missing valid authorization header" in body:
+            hint = (" El Client ID es válido, pero el secret no corresponde a esa app: suele pasar al pegar el "
+                    "'API Key Secret' (OAuth 1.0a) en vez del 'OAuth 2.0 Client Secret', o si regeneraste el secret "
+                    "después de copiarlo. En developer.x.com → tu app → Keys and tokens → OAuth 2.0 Client ID and "
+                    "Client Secret → Regenerate, y pegá el nuevo. La app tiene que ser de tipo 'Web App, Automated "
+                    "App or Bot' (cliente confidencial).")
+        return Check(name, "fail", f"{prov.name} rechazó el Client ID o el secret.{hint} Respuesta: {body[:300]}")
+    if prov.id == "x" and resp.status_code == 400 and '"invalid_request"' in body:
+        # X valida primero la autenticación del cliente (401 si el secret no corresponde) y recién después el código:
+        # un 400 invalid_request con el código de prueba significa que el Client ID y el secret fueron aceptados.
+        return Check(name, "ok", f"{prov.name} aceptó las credenciales (rechazó solo el código de prueba, como se esperaba)")
     if GRANT_OK.search(body):
         return Check(name, "ok", f"{prov.name} aceptó las credenciales (rechazó solo el código de prueba, como se esperaba)")
     if REDIRECT_BAD.search(body):

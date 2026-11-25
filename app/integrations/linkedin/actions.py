@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import os
 import re
 from typing import Any
@@ -80,6 +81,59 @@ async def _upload_image(ctx: ActionContext, owner: str, image: dict[str, Any]) -
     return value["image"]
 
 
+_META = re.compile(r"<meta\s[^>]*>", re.I | re.S)
+_ATTR = re.compile(r'([a-zA-Z:_-]+)\s*=\s*("([^"]*)"|\'([^\']*)\')', re.S)
+_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+
+
+async def fetch_open_graph(ctx: ActionContext, url: str) -> dict[str, str]:
+    """Lee og:title / og:description / og:image (o twitter:*) de la página de la fuente."""
+    try:
+        r = await ctx.http.get(url, follow_redirects=True, timeout=30, headers={"User-Agent": _UA})
+    except Exception:  # noqa: BLE001 - la página puede bloquear bots; seguimos sin metadatos
+        return {}
+    if not r.is_success:
+        return {}
+    found: dict[str, str] = {}
+    for tag in _META.findall(r.text[:400_000]):
+        attrs = {m.group(1).lower(): m.group(3) if m.group(3) is not None else m.group(4) for m in _ATTR.finditer(tag)}
+        key = (attrs.get("property") or attrs.get("name") or "").lower()
+        val = html.unescape(attrs.get("content") or "").strip()
+        if not val:
+            continue
+        for want in ("title", "description", "image"):
+            if key in (f"og:{want}", f"twitter:{want}") and want not in found:
+                found[want] = val
+    if "title" not in found:
+        m = re.search(r"<title[^>]*>(.*?)</title>", r.text[:200_000], re.I | re.S)
+        if m:
+            found["title"] = html.unescape(re.sub(r"\s+", " ", m.group(1))).strip()
+    if found.get("image", "").startswith("//"):
+        found["image"] = "https:" + found["image"]
+    return found
+
+
+async def _article_content(ctx: ActionContext, author: str, art: dict[str, Any]) -> dict[str, Any]:
+    """Tarjeta de link (como al pegar una URL en LinkedIn). La API no la genera sola: hay que mandar
+    título, descripción y miniatura; si faltan, se toman de las etiquetas Open Graph de la fuente."""
+    source = (art.get("source") or art.get("url") or "").strip()
+    if not source.startswith(("http://", "https://")):
+        raise ActionError("article.source debe ser la URL de la fuente (http/https)")
+    og = await fetch_open_graph(ctx, source) if not (art.get("title") and art.get("thumbnail_url")) else {}
+    title = (art.get("title") or og.get("title") or source)[:400]
+    article: dict[str, Any] = {"source": source, "title": title}
+    desc = art.get("description") or og.get("description")
+    if desc:
+        article["description"] = desc[:4000]
+    thumb = art.get("thumbnail_url") or og.get("image")
+    if thumb:
+        try:
+            article["thumbnail"] = await _upload_image(ctx, author, {"url": thumb})
+        except ActionError:
+            pass  # sin miniatura la tarjeta sale igual, solo con título y dominio
+    return {"article": article}
+
+
 async def create_post(ctx: ActionContext, data: dict[str, Any]) -> dict[str, Any]:
     author = data.get("author") or ""
     if not re.fullmatch(r"urn:li:person:[A-Za-z0-9_\-]+", author) or author.endswith((":me", ":self")):
@@ -96,7 +150,12 @@ async def create_post(ctx: ActionContext, data: dict[str, Any]) -> dict[str, Any
         "isReshareDisabledByAuthor": bool(data.get("isReshareDisabledByAuthor", False)),
     }
     images = data.get("images") or []
-    if images:
+    article = data.get("article")
+    if article and images:
+        raise ActionError("LinkedIn no permite imágenes y tarjeta de link en el mismo post: usá images o article")
+    if article:
+        body["content"] = await _article_content(ctx, author, article)
+    elif images:
         urns = [await _upload_image(ctx, author, img) for img in images[:20]]
         if len(urns) == 1:
             body["content"] = {"media": {"id": urns[0], "altText": images[0].get("alt", "")}}
@@ -105,7 +164,11 @@ async def create_post(ctx: ActionContext, data: dict[str, Any]) -> dict[str, Any
     resp = await ctx.http.post(f"{API}/rest/posts", headers=_headers(ctx), json=body)
     raise_for_api(resp, "LinkedIn")
     urn = resp.headers.get("x-restli-id") or resp.headers.get("x-linkedin-id")
-    return {"x_restli_id": urn, "url": f"https://www.linkedin.com/feed/update/{urn}/" if urn else None}
+    out = {"x_restli_id": urn, "url": f"https://www.linkedin.com/feed/update/{urn}/" if urn else None}
+    if article:
+        art = body["content"]["article"]
+        out["article"] = {"source": art["source"], "title": art["title"], "has_thumbnail": "thumbnail" in art}
+    return out
 
 
 async def delete_post(ctx: ActionContext, data: dict[str, Any]) -> dict[str, Any]:

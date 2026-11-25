@@ -40,6 +40,12 @@ class FakeApis:
             return httpx.Response(200, json={"value": {"uploadUrl": "https://upload.linkedin.test/up", "image": "urn:li:image:9"}})
         if host == "upload.linkedin.test":
             return httpx.Response(201)
+        if host == "news.example.com":
+            return httpx.Response(200, text=(
+                '<html><head><title>Fallback</title>'
+                '<meta property="og:title" content="Radware: API expuesta &amp; claves filtradas">'
+                "<meta name='twitter:description' content='Resumen de la nota'>"
+                '<meta property="og:image" content="https://img.example.com/og.jpg"></head></html>'))
         if host == "img.example.com":
             return httpx.Response(200, content=b"\xff\xd8\xff\xe0fakejpeg", headers={"content-type": "image/jpeg"})
         # --- Instagram
