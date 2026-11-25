@@ -59,3 +59,27 @@ def test_provider_error_and_missing_session_are_recorded(settings):
         r = c.get("/oauth/callback/linkedin?code=x&state=y", follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"] == "/login"
     assert hub.connection_state(hub._integration("linkedin"))["last_oauth_event"]["kind"] == "callback_without_session"
+
+
+def test_provider_test_buttons_from_panel(settings):
+    hub, app = _app(settings)
+    with TestClient(app, base_url="https://linkhub.test") as c:
+        _login(c)
+        page = c.get("/settings/providers/linkedin")
+        assert "Probar credenciales" in page.text and "Probar con inicio de sesión" in page.text
+        go = c.post("/settings/providers/linkedin/test-login", data={"csrf_token": _csrf(page.text)},
+                    follow_redirects=False)
+        assert go.headers["location"].startswith("https://www.linkedin.com/oauth/v2/authorization?")
+        q = parse_qs(urlparse(go.headers["location"]).query)
+        assert q["scope"] == ["openid profile"]
+        back = c.get(f"/oauth/callback/linkedin?code=good-code&state={q['state'][0]}")
+        assert back.url.path == "/settings/providers/linkedin" and "El token se descartó" in back.text
+        assert "Última prueba (con inicio de sesión)" in back.text
+        assert hub.repo.list_connections("default") == []
+        # el usuario cancela en LinkedIn durante la prueba
+        go = c.post("/settings/providers/linkedin/test-login", data={"csrf_token": _csrf(back.text)},
+                    follow_redirects=False)
+        st = parse_qs(urlparse(go.headers["location"]).query)["state"][0]
+        cancel = c.get(f"/oauth/callback/linkedin?error=user_cancelled_login&state={st}")
+        assert cancel.url.path == "/settings/providers/linkedin" and "falló" in cancel.text
+        assert hub.oauth.last_test("linkedin")["status"] == "fail"

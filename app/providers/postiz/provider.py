@@ -18,6 +18,7 @@ PROVIDER = Provider(
     developer_portal=f"{FRONTEND}/settings",
     token_format="json",
     send_redirect_uri=False,   # Postiz usa la redirect URL registrada en la app
+    test_scopes=[],
     setup_steps=[
         "En Postiz → Settings → Developers → OAuth Apps creá una app.",
         "Redirect URL: la redirect URI de abajo.",

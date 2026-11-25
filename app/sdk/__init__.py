@@ -140,6 +140,9 @@ class Provider:
     setup_steps: list[str] = field(default_factory=list)
     scope_separator: str = " "
     base_scopes: list[str] = field(default_factory=list)      # se suman a los de cada integración
+    test_scopes: list[str] | None = None                     # permisos mínimos para "Probar con inicio de sesión"
+    # False si el /token valida el código antes que el cliente (Microsoft): ahí "Probar credenciales" no es concluyente.
+    token_probe_reliable: bool = True
     client_auth: Literal["body", "basic"] = "body"           # cómo se manda client_id/secret al /token
     token_format: Literal["form", "json"] = "form"           # cuerpo del POST al /token
     send_redirect_uri: bool = True                          # algunos (Postiz) la toman de la app registrada

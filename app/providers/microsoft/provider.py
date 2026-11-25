@@ -10,6 +10,8 @@ PROVIDER = Provider(
     developer_portal="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
     base_scopes=["offline_access", "User.Read"],
     extra_authorize_params={"response_mode": "query", "prompt": "select_account"},
+    token_probe_reliable=False,
+    test_scopes=['User.Read'],
     setup_steps=[
         "En Microsoft Entra → Registros de aplicaciones → Nuevo registro.",
         "Tipos de cuenta: 'Cuentas en cualquier directorio organizativo y cuentas personales de Microsoft'.",

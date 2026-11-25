@@ -11,6 +11,7 @@ PROVIDER = Provider(
     client_auth="basic",
     pkce=True,
     base_scopes=["users.read", "tweet.read", "offline.access"],
+    test_scopes=['users.read', 'tweet.read'],
     setup_steps=[
         "En developer.x.com creá un proyecto y una app (el plan Free permite publicar con límites mensuales).",
         "User authentication settings: activá OAuth 2.0, tipo 'Web App, Automated App or Bot' (cliente confidencial)"

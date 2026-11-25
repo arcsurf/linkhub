@@ -10,6 +10,7 @@ PROVIDER = Provider(
     developer_portal="https://github.com/settings/applications/new",
     base_scopes=["read:user"],
     extra_authorize_params={"allow_signup": "false"},
+    test_scopes=['read:user'],
     setup_steps=[
         "En GitHub → Settings → Developer settings → OAuth Apps → New OAuth App.",
         "Homepage URL: la URL de LinkHub. Authorization callback URL: la redirect URI de abajo.",
