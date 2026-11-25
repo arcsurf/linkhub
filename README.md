@@ -68,8 +68,8 @@ Notion, Slack…). Se listan en `app/integrations/_catalog.py`. Para sumar una, 
 
 **Probar la app** (en la misma pantalla de Configuración):
 - **Probar credenciales**: sin iniciar sesión, le pregunta al proveedor si acepta el Client ID y el secret (canjea un
-  código inválido a propósito) y abre la pantalla de autorización con la redirect URI. Microsoft e Instagram no
-  permiten validarlo así: para ellos usá la otra prueba.
+  código inválido a propósito) y abre la pantalla de autorización con la redirect URI. Microsoft, LinkedIn e
+  Instagram no permiten validar el secret así: para ellos usá la otra prueba.
 - **Probar con inicio de sesión**: hace el flujo completo con permisos mínimos, verifica que se obtiene un token y lo
   descarta. No crea ninguna conexión. Es la prueba definitiva.
 

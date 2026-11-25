@@ -8,6 +8,7 @@ PROVIDER = Provider(
     authorize_url="https://www.linkedin.com/oauth/v2/authorization",
     token_url="https://www.linkedin.com/oauth/v2/accessToken",
     developer_portal="https://www.linkedin.com/developers/apps",
+    token_probe_reliable=False,  # responde igual con credenciales verdaderas y falsas
     test_scopes=['openid', 'profile'],
     setup_steps=[
         "En LinkedIn Developers creá una app (pide asociarla a una LinkedIn Page).",

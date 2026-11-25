@@ -82,3 +82,15 @@ async def test_login_test_reports_failed_exchange(ihub, api):
     assert res["status"] == "fail" and "incorrect_client_credentials" in res["detail"]
     with pytest.raises(HubError):
         ihub.oauth.start_test_url("x")  # sin app configurada
+
+
+async def test_linkedin_token_probe_is_not_conclusive_but_bad_client_id_is_caught(ihub, api):
+    ihub.repo.set_provider_app(T, "linkedin", "liid", "s")
+    api.add("POST", "https://www.linkedin.com/oauth/v2/accessToken",
+            {"error": "invalid_request", "error_description": "authorization code not found"}, status=401)
+    api.add("GET", "https://www.linkedin.com/oauth/v2/authorization", httpx.Response(200, text="<html>Sign in</html>"))
+    res = await ihub.oauth.run_check("linkedin")
+    assert res["status"] == "warn" and "Probar con inicio de sesión" in res["checks"][0]["detail"]
+    api.add("GET", "https://www.linkedin.com/oauth/v2/authorization",
+            httpx.Response(200, text="<html>The passed in client_id is invalid</html>"))
+    assert (await ihub.oauth.run_check("linkedin"))["status"] == "fail"

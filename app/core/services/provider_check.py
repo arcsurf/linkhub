@@ -68,11 +68,11 @@ async def check_token_endpoint(http: httpx.AsyncClient, prov: Provider, client_i
     body = _body(resp)
     if resp.is_success and "access_token" in body:
         return Check(name, "warn", "El proveedor entregó un token con un código inválido; respuesta inesperada")
-    if CLIENT_BAD.search(body) or resp.status_code in (401, 404):
-        return Check(name, "fail", f"{prov.name} rechazó el Client ID o el secret. Respuesta: {body[:300]}")
     if not prov.token_probe_reliable:
         return Check(name, "warn", f"{prov.name} no permite validar el secret sin un inicio de sesión real: usá "
                                    "'Probar con inicio de sesión'.")
+    if CLIENT_BAD.search(body) or resp.status_code in (401, 404):
+        return Check(name, "fail", f"{prov.name} rechazó el Client ID o el secret. Respuesta: {body[:300]}")
     if GRANT_OK.search(body):
         return Check(name, "ok", f"{prov.name} aceptó las credenciales (rechazó solo el código de prueba, como se esperaba)")
     if REDIRECT_BAD.search(body):
