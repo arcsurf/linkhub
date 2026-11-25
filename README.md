@@ -38,10 +38,19 @@ varias réplicas sin estado y multi-tenant desde el modelo de datos.
 | Google | Google Sheets | google | `get_spreadsheet`, `get_values`, `append_rows`, `update_values`, `create_spreadsheet` |
 | Google | Google Docs | google | `get_document`, `create_document`, `append_text` |
 | Google | Google Tasks | google | `list_task_lists`, `list_tasks`, `create_task`, `complete_task` |
+| Google | Google Slides | google | `get_presentation`, `create_presentation`, `add_slide` |
+| Google | Google Meet | google | `create_meeting`, `get_meeting`, `list_past_meetings` |
+| Google | Google Forms | google | `get_form`, `list_responses`, `create_form` |
+| Google | Google Contactos | google | `search_contacts`, `list_contacts`, `create_contact` |
+| Google | Search Console | google | `list_sites`, `query_performance` |
+| Google | Google Analytics (GA4) | google | `list_properties`, `run_report` |
 | Microsoft | Outlook | microsoft | `list_messages`, `get_message`, `send_mail`, `list_events`, `create_event` |
 | Microsoft | OneDrive | microsoft | `list_files`, `get_file`, `upload_file`, `create_folder` |
 | Microsoft | Excel | microsoft | `list_worksheets`, `get_range`, `update_range`, `append_rows` |
 | Microsoft | To Do | microsoft | `list_task_lists`, `list_tasks`, `create_task`, `complete_task` |
+| Microsoft | Teams | microsoft | `list_teams`, `list_channels`, `list_channel_messages`, `send_channel_message`, `list_chats`, `send_chat_message` |
+| Microsoft | OneNote | microsoft | `list_notebooks`, `list_sections`, `list_pages`, `get_page`, `create_page` |
+| Microsoft | SharePoint | microsoft | `search_sites`, `list_files`, `search_files`, `get_file_text` |
 | Social | LinkedIn | linkedin | `get_my_info`, `create_linked_in_post`, `delete_post` |
 | Social | Instagram | instagram | `get_user_info`, `get_ig_user_content_publishing_limit`, `post_ig_user_media`, `post_ig_user_media_publish`, `publish_photo` |
 | Social | Facebook Pages | meta | `list_pages`, `create_page_post`, `delete_page_post` |
@@ -50,7 +59,11 @@ varias réplicas sin estado y multi-tenant desde el modelo de datos.
 | Social | Reddit | reddit | `get_me`, `submit_post`, `list_my_posts`, `delete_post` |
 | Social | Pinterest | pinterest | `list_boards`, `create_pin`, `delete_pin` |
 | Social | Postiz | postiz | `list_integrations`, `create_post` |
+| Productividad | Notion | notion | `search`, `get_page`, `create_page`, `append_text`, `query_database` |
+| Productividad | Slack | slack | `list_channels`, `read_history`, `send_message`, `search_messages` |
+| Productividad | Dropbox | dropbox | `list_folder`, `search`, `get_file`, `upload_file`, `create_shared_link` |
 | Desarrollo | GitHub | github | `get_me`, `list_repos`, `list_issues`, `create_issue` |
+| Desarrollo | GitLab | gitlab | `get_me`, `list_projects`, `list_issues`, `create_issue`, `list_merge_requests` |
 
 En el panel también aparecen, como **Pronto**, otras apps del catálogo (Slides, Meet, Teams, SharePoint, TikTok,
 Notion, Slack…). Se listan en `app/integrations/_catalog.py`. Para sumar una, seguí
@@ -61,15 +74,16 @@ Notion, Slack…). Se listan en `app/integrations/_catalog.py`. Para sumar una, 
 1. **Configurar el proveedor, una sola vez.** En **Configuración → <proveedor>** el panel muestra la redirect URI
    para registrar, los pasos en el portal del proveedor y el formulario para el Client ID y el Client secret. Se
    guardan cifrados y el secret no se vuelve a mostrar. Una app de Google alcanza para Gmail, Drive, Calendar, Sheets,
-   Docs, Tasks y YouTube; una de Microsoft, para Outlook, OneDrive, Excel y To Do.
+   Docs, Tasks, Slides, Meet, Forms, Contactos, Search Console, Analytics y YouTube; una de Microsoft, para Outlook,
+   OneDrive, Excel, To Do, Teams, OneNote y SharePoint.
 2. **Conectar una cuenta.** En **Conexiones** tocá **+**: LinkHub te manda a la página de inicio de sesión del
    proveedor, autorizás y volvés con la cuenta conectada. LinkHub nunca ve tu contraseña. Si el proveedor todavía no
    está configurado, el **+** te lleva primero a configurarlo y después vuelve a la app.
 
 **Probar la app** (en la misma pantalla de Configuración):
 - **Probar credenciales**: sin iniciar sesión, le pregunta al proveedor si acepta el Client ID y el secret (canjea un
-  código inválido a propósito) y abre la pantalla de autorización con la redirect URI. Microsoft, LinkedIn e
-  Instagram no permiten validar el secret así: para ellos usá la otra prueba.
+  código inválido a propósito) y abre la pantalla de autorización con la redirect URI. Microsoft, LinkedIn,
+  Instagram y Slack no permiten validar el secret así: para ellos usá la otra prueba.
 - **Probar con inicio de sesión**: hace el flujo completo con permisos mínimos, verifica que se obtiene un token y lo
   descarta. No crea ninguna conexión. Es la prueba definitiva.
 
@@ -80,7 +94,7 @@ tienen prioridad y el panel las muestra como "Definida en el servidor".
 | Proveedor | Portal | A tener en cuenta |
 |---|---|---|
 | Google | console.cloud.google.com | Habilitá cada API. **Publicá la app** ("En producción"): en modo prueba los permisos vencen a los 7 días. |
-| Microsoft | entra.microsoft.com | Cuentas "de cualquier directorio y personales". El secreto de cliente vence según lo que elijas. |
+| Microsoft | entra.microsoft.com | Cuentas "de cualquier directorio y personales". El secreto de cliente vence según lo que elijas. Teams y SharePoint solo funcionan con cuentas de trabajo o escuela. |
 | Meta | developers.facebook.com | Facebook solo permite publicar en **Páginas**, no en perfiles personales. |
 | Instagram | developers.facebook.com | La cuenta tiene que ser profesional. Las imágenes tienen que estar en una URL pública HTTPS. |
 | LinkedIn | linkedin.com/developers/apps | Productos *Sign In with LinkedIn using OpenID Connect* y *Share on LinkedIn*. |
@@ -89,6 +103,10 @@ tienen prioridad y el panel las muestra como "Definida en el servidor".
 | Pinterest | developers.pinterest.com | Con "Trial access" solo se publica en el sandbox. |
 | GitHub | github.com/settings/developers | OAuth App. |
 | Postiz | Postiz → Settings → Developers | Instancia propia: `LINKHUB_POSTIZ_FRONTEND_URL` y `LINKHUB_POSTIZ_API_URL`. |
+| Notion | notion.so/profile/integrations | Integración **pública**. Al conectar elegís qué páginas ve LinkHub. |
+| Slack | api.slack.com/apps | Token de usuario (`user_scope`): los mensajes salen con tu nombre. Redirect URI HTTPS. |
+| Dropbox | dropbox.com/developers/apps | Scoped access; marcá los permisos de archivos y sharing. |
+| GitLab | gitlab.com/-/user_settings/applications | Confidential, scopes `api` y `read_user`. Instancia propia: `LINKHUB_GITLAB_URL`. |
 
 La redirect URI (`<LINKHUB_BASE_URL>/oauth/callback/<proveedor>`) solo tiene que ser accesible **desde el navegador**,
 no desde internet. Meta exige HTTPS: para eso está Caddy con su CA interna.

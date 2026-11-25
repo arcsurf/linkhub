@@ -139,6 +139,7 @@ class Provider:
     developer_portal: str = ""
     setup_steps: list[str] = field(default_factory=list)
     scope_separator: str = " "
+    scope_param: str = "scope"                              # Slack usa "user_scope" para tokens de usuario
     base_scopes: list[str] = field(default_factory=list)      # se suman a los de cada integración
     test_scopes: list[str] | None = None                     # permisos mínimos para "Probar con inicio de sesión"
     # False si el /token valida el código antes que el cliente (Microsoft): ahí "Probar credenciales" no es concluyente.

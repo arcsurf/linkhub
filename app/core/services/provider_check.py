@@ -29,10 +29,10 @@ CLIENT_BAD = re.compile(
     r"error validating client secret|invalid client secret|invalid application id|error validating application|"
     r"invalid platform app|AADSTS7000215|AADSTS7000222|AADSTS700016|AADSTS90002|client_id.{0,40}(invalid|not found)|"
     r"oauth client was not found|authentication failed|bad client credentials|invalid client id|"
-    r"missing or invalid client|comply with google|client_id is invalid|passed in client_id", re.I)
+    r"missing or invalid client|comply with google|invalid_client_id|bad_client_secret|client_id is invalid|passed in client_id", re.I)
 # Errores que indican que el cliente pasó y solo falló el código (lo esperado).
 GRANT_OK = re.compile(
-    r"invalid_grant|bad_verification_code|verification code|authorization code|invalid code|code (is )?invalid|"
+    r"invalid_grant|invalid_code|bad_verification_code|verification code|authorization code|invalid code|code (is )?invalid|"
     r"malformed auth code|AADSTS70000|AADSTS70008|AADSTS54005|code.{0,30}(expired|not found|invalid)|"
     r"value passed for the authorization code", re.I)
 REDIRECT_BAD = re.compile(
@@ -89,7 +89,7 @@ async def check_authorize_endpoint(http: httpx.AsyncClient, prov: Provider, clie
         params["redirect_uri"] = redirect_uri
     scopes = prov.test_scopes if prov.test_scopes is not None else prov.base_scopes
     if scopes:
-        params["scope"] = prov.scope_separator.join(scopes)
+        params[prov.scope_param] = prov.scope_separator.join(scopes)
     if prov.pkce:
         params.update(code_challenge="linkhub-test-challenge-0123456789abcdefghijklmnop", code_challenge_method="S256")
     url = f"{prov.authorize_url}?{urlencode({**prov.extra_authorize_params, **params})}"

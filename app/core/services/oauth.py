@@ -73,7 +73,7 @@ class OAuthService:
             "response_type": "code",
             "client_id": app[0],
             **({"redirect_uri": self.callback_url(prov.id)} if prov.send_redirect_uri else {}),
-            **({"scope": prov.scope_separator.join(scopes)} if scopes else {}),
+            **({prov.scope_param: prov.scope_separator.join(scopes)} if scopes else {}),
             "state": state,
             **prov.extra_authorize_params,
             **integ.extra_authorize_params,
@@ -106,7 +106,7 @@ class OAuthService:
             "response_type": "code",
             "client_id": app[0],
             **({"redirect_uri": self.callback_url(prov.id)} if prov.send_redirect_uri else {}),
-            **({"scope": prov.scope_separator.join(scopes)} if scopes else {}),
+            **({prov.scope_param: prov.scope_separator.join(scopes)} if scopes else {}),
             "state": state,
             **prov.extra_authorize_params,
         }
