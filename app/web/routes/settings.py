@@ -32,29 +32,49 @@ async def provider_page(request: Request, provider_id: str):
     prov = h.registry.providers.get(provider_id)
     if not prov:
         return Response("No existe ese proveedor", status_code=404)
+    stored = h.apps.fields(prov.id) or {}
     return render(request, "provider.html", active="settings", p=prov, source=h.apps.source(prov.id),
                   client_id=h.apps.client_id(prov.id), env_names=provider_env_names(prov.id),
+                  values=h.apps.public_values(prov.id), has_value={f.name: bool(stored.get(f.name)) for f in prov.fields},
                   callback_url=h.callback_url(prov.id), integrations=h.registry.integrations_of(prov.id),
                   after=request.session.get("after_provider"), test=h.oauth.last_test(prov.id))
 
 
 @router.post("/settings/providers/{provider_id}")
-async def save_provider(request: Request, provider_id: str, client_id: str = Form(""),
-                        client_secret: str = Form(""), csrf_token: str = Form("")):
+async def save_provider(request: Request, provider_id: str, csrf_token: str = Form("")):
     require_csrf(request, csrf_token)
     h = hub(request)
-    if provider_id not in h.registry.providers:
+    prov = h.registry.providers.get(provider_id)
+    if not prov:
         return Response("No existe ese proveedor", status_code=404)
+    back = RedirectResponse(f"/settings/providers/{provider_id}", status_code=303)
     if h.apps.source(provider_id) == "env":
         flash(request, "error", "Este proveedor está definido por variables de entorno en el servidor")
-        return RedirectResponse(f"/settings/providers/{provider_id}", status_code=303)
-    current = h.apps.get(provider_id)
-    secret = client_secret.strip() or (current[1] if current else "")
-    if not client_id.strip() or not secret:
-        flash(request, "error", "Client ID y Client secret son obligatorios")
-        return RedirectResponse(f"/settings/providers/{provider_id}", status_code=303)
-    h.apps.save(provider_id, client_id.strip(), secret)
-    flash(request, "ok", f"App de {h.registry.providers[provider_id].name} guardada (cifrada). Ya podés conectar cuentas.")
+        return back
+    form = await request.form()
+    current = h.apps.fields(provider_id) or {}
+    # Los secretos vacíos conservan el valor guardado (nunca se vuelven a mostrar).
+    client_id = str(form.get("client_id") or "").strip()
+    secret = str(form.get("client_secret") or "").strip() or current.get("client_secret", "")
+    extra: dict[str, str] = {}
+    missing: list[str] = []
+    for f in prov.fields:
+        val = str(form.get(f"f_{f.name}") or "").strip() or (current.get(f.name, "") if f.secret else "")
+        if val:
+            extra[f.name] = val
+        elif f.required:
+            missing.append(f.label)
+    if prov.kind != "app_key":
+        if not client_id:
+            missing.insert(0, prov.client_id_label)
+        if prov.uses_client_secret and not secret:
+            missing.insert(1, prov.client_secret_label)
+    if missing:
+        flash(request, "error", f"Faltan campos: {', '.join(missing)}")
+        return back
+    h.apps.save(provider_id, client_id, secret if prov.uses_client_secret else "", extra)
+    done = "Ya podés usarla." if prov.kind == "app_key" else "Ya podés conectar cuentas."
+    flash(request, "ok", f"{prov.name} guardado (cifrado). {done}")
     after = request.session.pop("after_provider", None)
     return RedirectResponse(after or f"/settings/providers/{provider_id}", status_code=303)
 

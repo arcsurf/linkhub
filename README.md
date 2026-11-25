@@ -54,7 +54,9 @@ varias réplicas sin estado y multi-tenant desde el modelo de datos.
 | Social | LinkedIn | linkedin | `get_my_info`, `create_linked_in_post`, `delete_post` |
 | Social | Instagram | instagram | `get_user_info`, `get_ig_user_content_publishing_limit`, `post_ig_user_media`, `post_ig_user_media_publish`, `publish_photo` |
 | Social | Facebook Pages | meta | `list_pages`, `create_page_post`, `delete_page_post` |
-| Social | YouTube | google | `get_my_channel`, `list_my_videos`, `update_video_metadata` |
+| Social | YouTube | google | `get_my_channel`, `list_my_videos`, `update_video_metadata`, `list_captions`, `get_transcript` (solo videos propios) |
+| Social | Threads | threads | `get_profile`, `create_post`, `list_my_posts`, `delete_post` |
+| Social | Giphy | giphy (API key) | `search`, `trending`, `random` |
 | Social | X (Twitter) | x | `get_me`, `create_post`, `delete_post` |
 | Social | Reddit | reddit | `get_me`, `submit_post`, `list_my_posts`, `delete_post` |
 | Social | Pinterest | pinterest | `list_boards`, `create_pin`, `delete_pin` |
@@ -62,6 +64,9 @@ varias réplicas sin estado y multi-tenant desde el modelo de datos.
 | Productividad | Notion | notion | `search`, `get_page`, `create_page`, `append_text`, `query_database` |
 | Productividad | Slack | slack | `list_channels`, `read_history`, `send_message`, `search_messages` |
 | Productividad | Dropbox | dropbox | `list_folder`, `search`, `get_file`, `upload_file`, `create_shared_link` |
+| Productividad | Discord | discord (+ token del bot) | `get_me`, `list_guilds`, `list_channels`, `send_message`, `read_messages` |
+| Productividad | Telegram | telegram (token del bot) | `get_bot`, `get_updates`, `send_message`, `send_photo` |
+| Productividad | Trello | trello (API key) | `list_boards`, `list_lists`, `list_cards`, `create_card`, `move_card`, `add_comment` |
 | Desarrollo | GitHub | github | `get_me`, `list_repos`, `list_issues`, `create_issue` |
 | Desarrollo | GitLab | gitlab | `get_me`, `list_projects`, `list_issues`, `create_issue`, `list_merge_requests` |
 
@@ -76,6 +81,8 @@ Notion, Slack…). Se listan en `app/integrations/_catalog.py`. Para sumar una, 
    guardan cifrados y el secret no se vuelve a mostrar. Una app de Google alcanza para Gmail, Drive, Calendar, Sheets,
    Docs, Tasks, Slides, Meet, Forms, Contactos, Search Console, Analytics y YouTube; una de Microsoft, para Outlook,
    OneDrive, Excel, To Do, Teams, OneNote y SharePoint.
+   Telegram y Giphy no tienen inicio de sesión: se configuran solo con el token del bot o la API key y quedan
+   listas para usar.
 2. **Conectar una cuenta.** En **Conexiones** tocá **+**: LinkHub te manda a la página de inicio de sesión del
    proveedor, autorizás y volvés con la cuenta conectada. LinkHub nunca ve tu contraseña. Si el proveedor todavía no
    está configurado, el **+** te lleva primero a configurarlo y después vuelve a la app.
@@ -106,6 +113,11 @@ tienen prioridad y el panel las muestra como "Definida en el servidor".
 | Notion | notion.so/profile/integrations | Integración **pública**. Al conectar elegís qué páginas ve LinkHub. |
 | Slack | api.slack.com/apps | Token de usuario (`user_scope`): los mensajes salen con tu nombre. Redirect URI HTTPS. |
 | Dropbox | dropbox.com/developers/apps | Scoped access; marcá los permisos de archivos y sharing. |
+| Threads | developers.facebook.com | Caso de uso "API de Threads"; usá el Threads App ID/Secret. En desarrollo, agregá tu cuenta como Threads Tester. |
+| Discord | discord.com/developers/applications | Client ID/Secret **y** el token del bot. Al conectar elegís a qué servidor se suma el bot, que es quien publica. |
+| Trello | trello.com/power-ups/admin | Solo la API key (sin secret). Agregá el origen de LinkHub en "Allowed origins". |
+| Telegram | @BotFather | Sin inicio de sesión: solo el token del bot. |
+| Giphy | developers.giphy.com | Sin inicio de sesión: solo la API key. |
 | GitLab | gitlab.com/-/user_settings/applications | Confidential, scopes `api` y `read_user`. Instancia propia: `LINKHUB_GITLAB_URL`. |
 
 La redirect URI (`<LINKHUB_BASE_URL>/oauth/callback/<proveedor>`) solo tiene que ser accesible **desde el navegador**,

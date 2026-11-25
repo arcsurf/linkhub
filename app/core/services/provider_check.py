@@ -29,7 +29,8 @@ CLIENT_BAD = re.compile(
     r"error validating client secret|invalid client secret|invalid application id|error validating application|"
     r"invalid platform app|AADSTS7000215|AADSTS7000222|AADSTS700016|AADSTS90002|client_id.{0,40}(invalid|not found)|"
     r"oauth client was not found|authentication failed|bad client credentials|invalid client id|"
-    r"missing or invalid client|comply with google|invalid_client_id|bad_client_secret|client_id is invalid|passed in client_id", re.I)
+    r"missing or invalid client|comply with google|invalid_client_id|bad_client_secret|client_id is invalid|passed in client_id|"
+    r"invalid client_id", re.I)
 # Errores que indican que el cliente pasó y solo falló el código (lo esperado).
 GRANT_OK = re.compile(
     r"invalid_grant|invalid_code|bad_verification_code|verification code|authorization code|invalid code|code (is )?invalid|"
@@ -130,13 +131,30 @@ async def check_authorize_endpoint(http: httpx.AsyncClient, prov: Provider, clie
                              "Client ID y la redirect URI recién al iniciar sesión.")
 
 
+async def check_verify(http: httpx.AsyncClient, prov: Provider, fields: dict[str, Any]) -> Check:
+    name = "Credenciales de la plataforma" if prov.kind == "app_key" else "Campos extra"
+    if not prov.verify:
+        return Check(name, "warn", "Sin verificación automática para este proveedor")
+    try:
+        status, detail = await prov.verify(http, fields)
+    except httpx.HTTPError as exc:
+        return Check(name, "fail", f"No se pudo contactar a {prov.name}: {exc}")
+    return Check(name, status, detail)  # type: ignore[arg-type]
+
+
 async def run_checks(http: httpx.AsyncClient, prov: Provider, app: tuple[str, str] | None,
-                     redirect_uri: str) -> dict[str, Any]:
-    if not app:
+                     redirect_uri: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
+    if not app and not fields:
         checks = [Check("Credenciales", "fail", "La app no está configurada")]
+    elif prov.kind == "app_key":
+        checks = [await check_verify(http, prov, fields or {})]
+    elif prov.kind == "token_fragment":
+        checks = [await check_verify(http, prov, fields or {})]
     else:
         checks = [await check_token_endpoint(http, prov, app[0], app[1], redirect_uri),
                   await check_authorize_endpoint(http, prov, app[0], redirect_uri)]
+        if prov.verify:
+            checks.append(await check_verify(http, prov, fields or {}))
     worst: Status = "fail" if any(c.status == "fail" for c in checks) else \
         "warn" if any(c.status == "warn" for c in checks) else "ok"
     return {"kind": "check", "status": worst, "at": time.time(), "checks": [asdict(c) for c in checks]}

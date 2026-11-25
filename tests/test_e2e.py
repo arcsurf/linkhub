@@ -120,7 +120,7 @@ def test_panel_login_and_pages(server):
         assert "/oauth/callback/google" in to_settings.text and 'type="password"' in to_settings.text
         saved = c.post("/settings/providers/google", data={"client_id": "gcid", "client_secret": "gsecret",
                                                             "csrf_token": _csrf(to_settings.text)})
-        assert saved.url.path == "/integrations/gmail" and "guardada" in saved.text
+        assert saved.url.path == "/integrations/gmail" and "guardado" in saved.text
         assert "gsecret" not in c.get("/settings/providers/google").text  # el secret no se vuelve a mostrar
         go = c.get("/connect/gmail", follow_redirects=False)
         assert go.headers["location"].startswith("https://accounts.google.com/o/oauth2/v2/auth?")

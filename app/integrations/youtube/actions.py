@@ -88,3 +88,44 @@ async def describe_account(ctx: ActionContext) -> str | None:
     except ActionError:
         from app.providers.google.common import describe_account as google_account
         return await google_account(ctx)
+
+
+# ------------------------------------------------------------------ subtítulos (solo videos propios)
+async def list_captions(ctx: ActionContext, data: dict[str, Any]) -> dict[str, Any]:
+    require(data, "video_id")
+    res = await call(ctx, "GET", f"{API}/captions", SERVICE, params={"part": "snippet", "videoId": data["video_id"]})
+    return {"captions": [{"caption_id": c["id"], "language": c["snippet"].get("language"),
+                          "name": c["snippet"].get("name"), "kind": c["snippet"].get("trackKind"),
+                          "auto_generated": c["snippet"].get("trackKind") == "asr"} for c in res.get("items", [])]}
+
+
+def _srt_to_text(srt: str) -> str:
+    lines = []
+    for line in srt.splitlines():
+        line = line.strip()
+        if not line or line.isdigit() or "-->" in line:
+            continue
+        if not lines or lines[-1] != line:
+            lines.append(line)
+    return " ".join(lines)
+
+
+async def get_transcript(ctx: ActionContext, data: dict[str, Any]) -> dict[str, Any]:
+    require(data, "video_id")
+    caps = (await list_captions(ctx, data))["captions"]
+    if not caps:
+        raise ActionError("Ese video no tiene subtítulos (o no es tuyo: la API solo los da para tus videos)")
+    lang = (data.get("language") or "").lower()
+    pick = (next((c for c in caps if lang and (c["language"] or "").lower().startswith(lang) and not c["auto_generated"]), None)
+            or next((c for c in caps if lang and (c["language"] or "").lower().startswith(lang)), None)
+            or next((c for c in caps if not c["auto_generated"]), None) or caps[0])
+    resp = await ctx.http.get(f"{API}/captions/{pick['caption_id']}", headers=ctx.bearer(), params={"tfmt": "srt"})
+    if resp.status_code == 403:
+        raise ActionError("YouTube no permite descargar esos subtítulos: solo se pueden bajar los de tus propios videos",
+                          status=403)
+    from app.sdk import raise_for_api
+    raise_for_api(resp, SERVICE)
+    text = _srt_to_text(resp.text)
+    limit = 100_000
+    return {"video_id": data["video_id"], "language": pick["language"], "auto_generated": pick["auto_generated"],
+            "text": text[:limit], "truncated": len(text) > limit}

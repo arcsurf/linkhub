@@ -47,10 +47,17 @@ class Executor:
             prev = self.repo.find_execution_by_idempotency(tenant, integ.id, action.id, idem)
             if prev and prev["status"] == "succeeded":
                 return {**prev, "replayed": True}
+        app_cfg = self.connections.apps.fields(integ.provider) if integ.provider else None
         if integ.auth_type == "none":
             # Datos públicos: no hay cuenta ni credenciales del usuario.
             conn: dict[str, Any] | None = None
             creds: dict[str, Any] = {}
+        elif integ.auth_type == "app":
+            # Credenciales de la plataforma (token de bot, API key) cargadas en Configuración.
+            if not app_cfg:
+                raise HubError("needs_app_credentials", f"Falta configurar {integ.name} en Configuración",
+                               panel_url=f"{self.connections.settings.base_url}/settings/providers/{integ.provider}")
+            conn, creds = None, dict(app_cfg)
         else:
             cid = int(connection_id) if connection_id not in (None, "") else None
             conn = self.repo.get_connection(tenant, integ.id, cid)
@@ -63,7 +70,8 @@ class Executor:
         exec_id = self.repo.start_execution(tenant, integ.id, action.id, conn_id, payload, idem)
         started = time.time()
         ctx = ActionContext(self.connections.http, creds,
-                            (lambda c: self.repo.update_credentials(tenant, conn_id, c)) if conn else (lambda c: None))
+                            (lambda c: self.repo.update_credentials(tenant, conn_id, c)) if conn else (lambda c: None),
+                            app=dict(app_cfg or {}))
         log_extra = {"integration": integ.id, "action": action.id, "execution_id": exec_id}
         try:
             output = await action.handler(ctx, payload)

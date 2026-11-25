@@ -27,7 +27,7 @@ class CatalogService:
 
     def app_ready(self, integ: Integration, configured: set[str] | None = None) -> bool:
         """¿La plataforma tiene la app OAuth de este proveedor? (si no, no se puede conectar)."""
-        if integ.auth_type != "oauth2":
+        if integ.auth_type not in ("oauth2", "app"):
             return True
         return integ.provider in (configured if configured is not None else self.apps.configured())
 
@@ -57,6 +57,12 @@ class CatalogService:
             return {"integration_id": integ.id, "connected": True, "state": "public", "account_label": None,
                     "can_execute": True, "needs_reauth": False, "health_reason": None, "last_oauth_event": None,
                     "connections": [], "note": "Datos públicos: no requiere conectar ninguna cuenta"}
+        if integ.auth_type == "app":
+            ready = self.app_ready(integ)
+            return {"integration_id": integ.id, "connected": ready,
+                    "state": "healthy" if ready else "needs_app_credentials", "account_label": None,
+                    "can_execute": ready, "needs_reauth": False, "health_reason": None, "last_oauth_event": None,
+                    "connections": [], "note": "Usa las credenciales configuradas en Configuración; no hay cuentas que conectar"}
         conns = self.repo.list_connections(current_tenant(), integ.id)
         default = conns[0] if conns else None
         return {
@@ -81,11 +87,12 @@ class CatalogService:
         for integ in self.registry.integrations.values():
             conn = summary.get(integ.id)
             public = integ.auth_type == "none"
-            if connected_only and not conn and not public:
+            app_ok = integ.auth_type == "app" and self.app_ready(integ, apps)
+            if connected_only and not conn and not public and not app_ok:
                 continue
-            state = ("public" if public else conn["status"] if conn
+            state = ("public" if public else "healthy" if app_ok else conn["status"] if conn
                      else ("not_connected" if self.app_ready(integ, apps) else "needs_app_credentials"))
-            items.append({**integ.summary(), "connected": bool(conn) or public, "connection_state": state,
+            items.append({**integ.summary(), "connected": bool(conn) or public or app_ok, "connection_state": state,
                           "account_label": conn["label"] if conn else None})
         return {"items": items, "total": len(items)}
 
@@ -137,11 +144,15 @@ class CatalogService:
             if integ.auth_type == "none":
                 continue  # van en la pantalla "Datos públicos"
             conn = summary.get(integ.id)
-            status = conn["status"] if conn else ("ready" if self.app_ready(integ, apps) else "needs_setup")
+            if integ.auth_type == "app":
+                status = "healthy" if self.app_ready(integ, apps) else "needs_setup"
+            else:
+                status = conn["status"] if conn else ("ready" if self.app_ready(integ, apps) else "needs_setup")
             cards[integ.category].append({
                 "id": integ.id, "name": integ.name, "description": integ.description, "color": integ.color,
                 "icon": integ.id in self.registry.icons, "status": status, "available": True,
-                "label": conn["label"] if conn else None, "count": conn["count"] if conn else 0,
+                "label": (conn["label"] if conn else ("Configurada" if status == "healthy" and integ.auth_type == "app"
+                                                      else None)), "count": conn["count"] if conn else 0,
                 "provider": integ.provider, "keywords": " ".join(integ.keywords),
             })
         for p in self.registry.planned:

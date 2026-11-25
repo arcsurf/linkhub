@@ -55,6 +55,11 @@ async def connect(request: Request, integration_id: str, next: str = ""):
         request.session["after_connect"] = next
     if integ.auth_type == "none":
         return RedirectResponse(f"/integrations/{integ.id}", status_code=303)
+    if integ.auth_type == "app":
+        if integ.provider in h.apps.configured():
+            return RedirectResponse(f"/integrations/{integ.id}", status_code=303)
+        request.session["after_provider"] = f"/integrations/{integ.id}"
+        return RedirectResponse(f"/settings/providers/{integ.provider}", status_code=303)
     try:
         return RedirectResponse(h.oauth_start_url(integration_id), status_code=303)
     except HubError as exc:
@@ -80,6 +85,10 @@ async def oauth_callback(request: Request, provider_id: str, code: str = "", sta
                              "se pidió login y se reintentará el callback", tenant_id=(saved or {}).get("tenant_id"))
     require_login(request)
     back = "/"
+    prov = h.registry.providers.get(provider_id)
+    if prov and prov.kind == "token_fragment" and not code and not error:
+        # Trello devuelve el token en el fragmento (#token=…): una página mínima lo lee y lo envía por POST.
+        return render(request, "fragment.html", provider_id=prov.id, provider_name=prov.name, state=state)
     peek = h.repo.peek_oauth_state(state) if state else None
     if peek and peek["integration"].startswith("__test__:") and (error or not code):
         h.repo.pop_oauth_state(state)
@@ -111,6 +120,37 @@ async def oauth_callback(request: Request, provider_id: str, code: str = "", sta
         flash(request, "ok", f"Conectado: {res['account_label'] or 'cuenta #' + str(res['connection_id'])}")
     except HubError as exc:
         flash(request, "error", f"{exc.message} {exc.details.get('body', '')}".strip())
+    return RedirectResponse(back, status_code=303)
+
+
+@router.post("/oauth/fragment/{provider_id}")
+async def oauth_fragment(request: Request, provider_id: str, state: str = Form(""), token: str = Form(""),
+                         error: str = Form(""), csrf_token: str = Form("")):
+    require_csrf(request, csrf_token)
+    h = hub(request)
+    peek = h.repo.peek_oauth_state(state) if state else None
+    is_test = bool(peek and peek["integration"].startswith("__test__:"))
+    if error or not token:
+        if state:
+            h.repo.pop_oauth_state(state)
+        msg = f"La autorización no devolvió un token ({error or 'cancelada'})"
+        if is_test:
+            h.oauth.record_test(provider_id, h.oauth.login_test_result(provider_id, "fail", msg),
+                                tenant_id=peek["tenant_id"])
+        flash(request, "error", msg)
+        dest = f"/settings/providers/{provider_id}#test" if is_test else (
+            f"/integrations/{peek['integration']}" if peek else "/")
+        return RedirectResponse(dest, status_code=303)
+    try:
+        res = await h.oauth.fragment_callback(provider_id, state, token)
+    except HubError as exc:
+        flash(request, "error", exc.message)
+        return RedirectResponse("/", status_code=303)
+    if res.get("test"):
+        flash(request, "ok" if res["status"] == "ok" else "error", res["detail"])
+        return RedirectResponse(f"/settings/providers/{provider_id}#test", status_code=303)
+    flash(request, "ok", f"Conectado: {res['account_label'] or 'cuenta #' + str(res['connection_id'])}")
+    back = request.session.pop("after_connect", None) or f"/integrations/{res['integration_id']}"
     return RedirectResponse(back, status_code=303)
 
 

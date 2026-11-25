@@ -20,7 +20,21 @@
 
 <div class="cols">
   <div>
-    {% if integ.auth_type == 'none' %}
+    {% if integ.auth_type == 'app' %}
+    <div class="panel" id="connect">
+      {% if provider_ready %}
+      <h3>Lista para usar</h3>
+      <p class="muted">{{ integ.name }} usa las credenciales configuradas en
+        <a href="/settings/providers/{{ provider.id }}">Configuración → {{ provider.name }}</a>; no hay cuentas que conectar.
+        Hermes la puede usar directamente con <code>linkhub_execute</code>.</p>
+      {% else %}
+      <h3>Configurá {{ provider.name }}</h3>
+      <p class="muted">{{ integ.name }} no tiene inicio de sesión: se configura una vez con las credenciales de
+        {{ provider.name }} (por ejemplo, el token del bot o la API key).</p>
+      <p><a class="btn" href="/settings/providers/{{ provider.id }}">Configurar {{ provider.name }}</a></p>
+      {% endif %}
+    </div>
+    {% elif integ.auth_type == 'none' %}
     <div class="panel">
       <h3>Datos públicos: no hace falta conectar nada</h3>
       <p class="muted">Hermes y los demás clientes MCP pueden usar este conector directamente con
@@ -54,7 +68,7 @@
     </div>
     {% endif %}
 
-    {% if integ.auth_type != 'none' %}
+    {% if integ.auth_type not in ('none', 'app') %}
     <h2>Cuentas conectadas</h2>
     <div class="panel flush">
       {% if connections %}
@@ -124,8 +138,8 @@
       <h3>Detalles</h3>
       <dl class="kv">
         <dt>ID</dt><dd><code>{{ integ.id }}</code></dd>
-        <dt>Autenticación</dt><dd>{{ {'oauth2': 'OAuth 2.0', 'api_key': 'API key', 'none': 'Sin login'}[integ.auth_type] }}</dd>
-        {% if provider %}<dt>App OAuth</dt><dd><a href="/settings/providers/{{ provider.id }}">{{ provider.name }}</a></dd>{% endif %}
+        <dt>Autenticación</dt><dd>{{ {'oauth2': 'Inicio de sesión (OAuth)', 'app': 'Credenciales de la plataforma', 'api_key': 'API key', 'none': 'Sin login'}[integ.auth_type] }}</dd>
+        {% if provider %}<dt>Configuración</dt><dd><a href="/settings/providers/{{ provider.id }}">{{ provider.name }}</a></dd>{% endif %}
       </dl>
     </div>
     {% if scopes %}

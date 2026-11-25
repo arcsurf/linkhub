@@ -83,3 +83,33 @@ def test_provider_test_buttons_from_panel(settings):
         cancel = c.get(f"/oauth/callback/linkedin?error=user_cancelled_login&state={st}")
         assert cancel.url.path == "/settings/providers/linkedin" and "falló" in cancel.text
         assert hub.oauth.last_test("linkedin")["status"] == "fail"
+
+
+def test_panel_app_key_and_trello_fragment(settings):
+    hub, app = _app(settings)
+    with TestClient(app, base_url="https://linkhub.test") as c:
+        _login(c)
+        # Telegram: "+" lleva a configurar el token del bot; al guardar vuelve a la app, lista para usar
+        page = c.get("/connect/telegram")
+        assert page.url.path == "/settings/providers/telegram"
+        assert 'name="f_bot_token"' in page.text and 'name="client_id"' not in page.text
+        assert "Probar con inicio de sesión" not in page.text
+        saved = c.post("/settings/providers/telegram", data={"f_bot_token": "1:SECRET", "csrf_token": _csrf(page.text)})
+        assert saved.url.path == "/integrations/telegram" and "Lista para usar" in saved.text
+        assert "1:SECRET" not in c.get("/settings/providers/telegram").text
+        # Trello: API key sin secret; el callback sin código muestra la página que lee el fragmento
+        tp = c.get("/settings/providers/trello")
+        assert "API key" in tp.text and 'name="client_secret"' not in tp.text
+        c.post("/settings/providers/trello", data={"client_id": "TKEY", "csrf_token": _csrf(tp.text)})
+        go = c.get("/connect/trello", follow_redirects=False)
+        ret = parse_qs(urlparse(go.headers["location"]).query)["return_url"][0]
+        state = parse_qs(urlparse(ret).query)["state"][0]
+        frag = c.get(f"/oauth/callback/trello?state={state}")
+        assert 'action="/oauth/fragment/trello"' in frag.text and "/static/fragment.js" in frag.text
+        # sin CSRF no se acepta el token
+        c.post("/oauth/fragment/trello", data={"state": state, "token": "T"})
+        assert hub.repo.list_connections("default", "trello") == []
+        # el usuario cancela en Trello: no hay token
+        back = c.post("/oauth/fragment/trello", data={"state": state, "token": "", "error": "denied",
+                                                      "csrf_token": _csrf(frag.text)})
+        assert "no devolvió un token" in back.text

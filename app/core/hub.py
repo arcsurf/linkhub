@@ -35,7 +35,7 @@ class Hub:
         self.repo = repo
         self.registry = registry
         self.http = http or httpx.AsyncClient(timeout=httpx.Timeout(30.0), headers={"User-Agent": "LinkHub/2.0"})
-        self.apps = ProviderApps(settings, repo)
+        self.apps = ProviderApps(settings, repo, registry)
         self.catalog = CatalogService(settings, registry, repo, self.apps)
         self.connections = ConnectionService(settings, registry, repo, self.http, self.apps)
         self.oauth = OAuthService(settings, registry, repo, self.http, self.connections, self.apps)

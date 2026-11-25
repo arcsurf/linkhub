@@ -17,15 +17,9 @@ PLANNED = [
     PlannedApp("dynamics_365", "Dynamics 365", "microsoft", "#002050"),
     # Redes sociales
     PlannedApp("tiktok", "TikTok", "social", "#000000"),
-    PlannedApp("threads", "Threads", "social", "#000000"),
     PlannedApp("bluesky", "Bluesky", "social", "#1185FE"),
     PlannedApp("mastodon", "Mastodon", "social", "#6364FF"),
-    PlannedApp("giphy", "Giphy", "social", "#FF6666"),
-    PlannedApp("youtube_transcript", "YouTube Transcript", "social", "#FF0000"),
     # Productividad
-    PlannedApp("discord", "Discord", "productivity", "#5865F2"),
-    PlannedApp("telegram", "Telegram", "productivity", "#26A5E4"),
-    PlannedApp("trello", "Trello", "productivity", "#0052CC"),
     # Desarrollo
     PlannedApp("vercel", "Vercel", "developer", "#000000"),
 ]
