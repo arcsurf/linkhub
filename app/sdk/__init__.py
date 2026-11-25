@@ -15,7 +15,10 @@ from typing import Any, Awaitable, Callable, Literal
 import httpx
 
 SideEffect = Literal["read", "write", "delete"]
-AuthType = Literal["oauth2", "api_key", "none"]
+# oauth2: cada usuario conecta su cuenta iniciando sesión.
+# app:    la integración usa credenciales de la plataforma cargadas en Configuración (token de bot, API key).
+# none:   datos públicos, sin credenciales.
+AuthType = Literal["oauth2", "app", "api_key", "none"]
 Category = Literal["google", "microsoft", "social", "productivity", "developer", "other", "public"]
 
 CATEGORY_LABELS: dict[str, str] = {
@@ -65,6 +68,8 @@ class ActionContext:
     http: httpx.AsyncClient
     credentials: dict[str, Any]
     save_credentials: Callable[[dict[str, Any]], None]
+    # Configuración de la app del proveedor (client_id, client_secret y campos extra como bot_token).
+    app: dict[str, Any] = field(default_factory=dict)
 
     def bearer(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.credentials['access_token']}"}
@@ -129,14 +134,41 @@ def token_to_credentials(token: dict[str, Any]) -> dict[str, Any]:
 
 
 @dataclass
+class AppField:
+    """Campo extra que se configura en el panel para un proveedor (p. ej. el token del bot de Discord)."""
+
+    name: str
+    label: str
+    secret: bool = True
+    help: str = ""
+    placeholder: str = ""
+    required: bool = True
+
+
+VerifyFn = Callable[[httpx.AsyncClient, dict[str, Any]], Awaitable[tuple[str, str]]]
+
+
+@dataclass
 class Provider:
     """Una app OAuth registrada UNA vez (client_id/secret) y compartida por varias integraciones."""
 
     id: str
     name: str
-    authorize_url: str
-    token_url: str
+    authorize_url: str = ""
+    token_url: str = ""
     developer_portal: str = ""
+    # oauth2:         authorization code estándar.
+    # token_fragment: el proveedor devuelve el token en el fragmento de la URL (Trello).
+    # app_key:        sin login: solo campos (token de bot, API key) cargados en Configuración (Telegram, Giphy).
+    kind: Literal["oauth2", "token_fragment", "app_key"] = "oauth2"
+    fields: list[AppField] = field(default_factory=list)
+    client_id_label: str = "Client ID"
+    client_secret_label: str = "Client secret"
+    uses_client_secret: bool = True
+    client_id_param: str = "client_id"
+    redirect_param: str = "redirect_uri"
+    # Verificación propia para "Probar credenciales": (http, campos) -> (status, detalle).
+    verify: VerifyFn | None = None
     setup_steps: list[str] = field(default_factory=list)
     scope_separator: str = " "
     scope_param: str = "scope"                              # Slack usa "user_scope" para tokens de usuario
@@ -250,7 +282,7 @@ class PlannedApp:
 
 
 __all__ = [
-    "Action", "ActionContext", "ActionError", "ApiKeyField", "AuthExpired", "AuthType", "CATEGORY_LABELS",
+    "Action", "ActionContext", "ActionError", "ApiKeyField", "AppField", "AuthExpired", "AuthType", "CATEGORY_LABELS",
     "Category", "Integration", "PlannedApp", "Provider", "SideEffect", "actions", "raise_for_api",
     "token_to_credentials",
 ]

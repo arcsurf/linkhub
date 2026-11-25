@@ -42,7 +42,8 @@ class ConnectionService:
         label = None
         if integ.describe_account:
             holder = {"creds": creds}
-            ctx = ActionContext(self.http, creds, lambda c: holder.update(creds=c))
+            app_cfg = self.apps.fields(integ.provider) if integ.provider else None
+            ctx = ActionContext(self.http, creds, lambda c: holder.update(creds=c), app=dict(app_cfg or {}))
             try:
                 label = await integ.describe_account(ctx)
             except ActionError as exc:

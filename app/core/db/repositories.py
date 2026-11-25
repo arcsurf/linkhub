@@ -76,8 +76,9 @@ class Repository:
             return r.rowcount > 0
 
     # ------------------------------------------------------------------ apps OAuth por proveedor
-    def set_provider_app(self, tenant_id: str, provider: str, client_id: str, client_secret: str) -> None:
-        values = dict(client_id=client_id, client_secret_enc=self.cipher.encrypt({"s": client_secret}),
+    def set_provider_app(self, tenant_id: str, provider: str, client_id: str, client_secret: str,
+                         extra: dict[str, str] | None = None) -> None:
+        values = dict(client_id=client_id, client_secret_enc=self.cipher.encrypt({"s": client_secret, "f": extra or {}}),
                       updated_at=time.time())
         with self.engine.begin() as c:
             r = c.execute(update(provider_apps).where(and_(provider_apps.c.tenant_id == tenant_id,
@@ -92,6 +93,16 @@ class Repository:
         if not row:
             return None
         return row["client_id"], self.cipher.decrypt(row["client_secret_enc"])["s"]
+
+    def get_provider_fields(self, tenant_id: str, provider: str) -> dict[str, str] | None:
+        """client_id, client_secret y los campos extra del proveedor (todo descifrado)."""
+        with self.engine.connect() as c:
+            row = c.execute(select(provider_apps).where(and_(provider_apps.c.tenant_id == tenant_id,
+                                                             provider_apps.c.provider == provider))).mappings().first()
+        if not row:
+            return None
+        data = self.cipher.decrypt(row["client_secret_enc"])
+        return {"client_id": row["client_id"], "client_secret": data.get("s", ""), **(data.get("f") or {})}
 
     def list_provider_apps(self, tenant_id: str) -> dict[str, str]:
         with self.engine.connect() as c:

@@ -54,6 +54,27 @@ class OAuthService:
                                         f"{self.settings.base_url}/integrations/{integ.id}")
         return prov
 
+    def _authorize_url(self, prov: Provider, client_id: str, state: str, scopes: list[str],
+                       challenge: str | None, extra: dict[str, str] | None = None) -> str:
+        redirect = self.callback_url(prov.id)
+        params: dict[str, str] = {}
+        if prov.kind == "token_fragment":
+            # El token vuelve en el fragmento (#token=…): el state viaja en la query de la URL de retorno.
+            params[prov.redirect_param] = f"{redirect}?state={state}"
+        else:
+            params["response_type"] = "code"
+            params["state"] = state
+            if prov.send_redirect_uri:
+                params[prov.redirect_param] = redirect
+        params[prov.client_id_param] = client_id
+        if scopes:
+            params[prov.scope_param] = prov.scope_separator.join(scopes)
+        params.update(prov.extra_authorize_params)
+        params.update(extra or {})
+        if challenge:
+            params.update(code_challenge=challenge, code_challenge_method="S256")
+        return f"{prov.authorize_url}?{urlencode(params)}"
+
     def start_url(self, integ: Integration) -> str:
         prov = self._provider(integ)
         tenant = current_tenant()
@@ -68,19 +89,8 @@ class OAuthService:
             )
         verifier, challenge = _pkce_pair() if prov.pkce else (None, None)
         state = self.repo.new_oauth_state(tenant, integ.id, verifier)
-        scopes = self.registry.scopes_for(integ)
-        params = {
-            "response_type": "code",
-            "client_id": app[0],
-            **({"redirect_uri": self.callback_url(prov.id)} if prov.send_redirect_uri else {}),
-            **({prov.scope_param: prov.scope_separator.join(scopes)} if scopes else {}),
-            "state": state,
-            **prov.extra_authorize_params,
-            **integ.extra_authorize_params,
-        }
-        if challenge:
-            params.update(code_challenge=challenge, code_challenge_method="S256")
-        return f"{prov.authorize_url}?{urlencode(params)}"
+        return self._authorize_url(prov, app[0], state, self.registry.scopes_for(integ), challenge,
+                                   integ.extra_authorize_params)
 
     # ------------------------------------------------------------------ prueba de la app OAuth
     @staticmethod
@@ -99,20 +109,12 @@ class OAuthService:
         app = self.apps.get(prov.id)
         if not app:
             raise HubError("needs_app_credentials", f"Primero guardá el Client ID y el secret de {prov.name}")
+        if prov.kind == "app_key":
+            raise HubError("not_oauth", f"{prov.name} no tiene inicio de sesión: usá 'Probar credenciales'")
         verifier, challenge = _pkce_pair() if prov.pkce else (None, None)
         state = self.repo.new_oauth_state(current_tenant(), TEST_PREFIX + prov.id, verifier)
         scopes = prov.test_scopes if prov.test_scopes is not None else prov.base_scopes
-        params = {
-            "response_type": "code",
-            "client_id": app[0],
-            **({"redirect_uri": self.callback_url(prov.id)} if prov.send_redirect_uri else {}),
-            **({prov.scope_param: prov.scope_separator.join(scopes)} if scopes else {}),
-            "state": state,
-            **prov.extra_authorize_params,
-        }
-        if challenge:
-            params.update(code_challenge=challenge, code_challenge_method="S256")
-        return f"{prov.authorize_url}?{urlencode(params)}"
+        return self._authorize_url(prov, app[0], state, scopes, challenge)
 
     def record_test(self, provider_id: str, result: dict[str, Any], tenant_id: str | None = None) -> None:
         self.record_event(self.test_key(provider_id), f"test_{result['status']}",
@@ -130,7 +132,8 @@ class OAuthService:
     async def run_check(self, provider_id: str) -> dict[str, Any]:
         from .provider_check import run_checks
         prov = self._test_provider(provider_id)
-        result = await run_checks(self.http, prov, self.apps.get(prov.id), self.callback_url(prov.id))
+        result = await run_checks(self.http, prov, self.apps.get(prov.id), self.callback_url(prov.id),
+                                  self.apps.fields(prov.id))
         self.record_test(prov.id, result, tenant_id=DEFAULT_TENANT)
         return result
 
@@ -162,6 +165,33 @@ class OAuthService:
         self.record_test(prov.id, result, tenant_id=saved["tenant_id"])
         return {"test": True, "provider_id": prov.id, "status": result["status"],
                 "detail": result["checks"][0]["detail"]}
+
+    # ------------------------------------------------------------------ flujo con token en el fragmento (Trello)
+    async def fragment_callback(self, provider_id: str, state: str, token: str) -> dict[str, Any]:
+        saved = self.repo.pop_oauth_state(state) if state else None
+        if not saved:
+            raise HubError("invalid_state", "El enlace de autorización venció o ya se usó; empezá de nuevo")
+        token = (token or "").strip()
+        if saved["integration"].startswith(TEST_PREFIX):
+            prov = self._test_provider(saved["integration"][len(TEST_PREFIX):])
+            ok = bool(token) and prov.id == provider_id
+            result = self.login_test_result(prov.id, "ok" if ok else "fail",
+                                            f"{prov.name} autorizó y entregó un token: la app funciona. El token se "
+                                            "descartó." if ok else f"{prov.name} no devolvió un token")
+            self.record_test(prov.id, result, tenant_id=saved["tenant_id"])
+            return {"test": True, "provider_id": prov.id, "status": result["status"],
+                    "detail": result["checks"][0]["detail"]}
+        integ = self.registry.get(saved["integration"])
+        if not integ or integ.provider != provider_id or not token:
+            raise HubError("invalid_state", "La autorización no corresponde a este proveedor o no trajo token")
+        with use_tenant(saved["tenant_id"]):
+            try:
+                res = await self.connections.save_new_connection(integ, {"access_token": token, "expires_at": None})
+            except HubError as exc:
+                self.record_event(integ.id, exc.code, exc.message, tenant_id=saved["tenant_id"])
+                raise
+        self.record_event(integ.id, "connected", f"Conectado: {res['account_label']}", tenant_id=saved["tenant_id"])
+        return {**res, "tenant_id": saved["tenant_id"]}
 
     # ------------------------------------------------------------------ diagnóstico
     def record_event(self, key: str, kind: str, message: str, tenant_id: str | None = None) -> None:

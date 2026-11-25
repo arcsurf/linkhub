@@ -16,40 +16,56 @@
 
 <div class="cols">
   <div>
+    {% if p.kind != 'app_key' %}
     <div class="panel">
       <h3>1. Redirect URI</h3>
       <p class="muted small">Registrala tal cual en la app de {{ p.name }}. Tiene que ser accesible desde tu navegador, no desde internet.</p>
       <div class="copy-field"><code id="redirect-uri">{{ callback_url }}</code><button class="btn secondary" type="button" data-copy="redirect-uri">Copiar</button></div>
     </div>
+    {% endif %}
 
     <div class="panel">
-      <h3>2. Credenciales de la app</h3>
+      <h3>{{ '1.' if p.kind == 'app_key' else '2.' }} Credenciales</h3>
       {% if source == 'env' %}
-      <p class="muted">Las define el servidor con <code>{{ env_names[0] }}</code> y <code>{{ env_names[1] }}</code>, que tienen prioridad
-        sobre el panel. Client ID en uso: <code>{{ client_id }}</code></p>
+      <p class="muted">Las define el servidor con variables de entorno, que tienen prioridad sobre el panel.
+        {% if client_id %}{{ p.client_id_label }} en uso: <code>{{ client_id }}</code>{% endif %}</p>
       {% else %}
       <form method="post" action="/settings/providers/{{ p.id }}">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
-        <label for="client_id">Client ID</label>
+        {% if p.kind != 'app_key' %}
+        <label for="client_id">{{ p.client_id_label }}</label>
         <input id="client_id" name="client_id" value="{{ client_id }}" required autocomplete="off" spellcheck="false">
-        <label for="client_secret">Client secret {% if source == 'panel' %}<span class="muted">(guardado; dejalo vacío para mantenerlo)</span>{% endif %}</label>
+        {% if p.uses_client_secret %}
+        <label for="client_secret">{{ p.client_secret_label }} {% if source == 'panel' %}<span class="muted">(guardado; dejalo vacío para mantenerlo)</span>{% endif %}</label>
         <input id="client_secret" name="client_secret" type="password" autocomplete="new-password" {% if not source %}required{% endif %}>
+        {% endif %}
+        {% endif %}
+        {% for f in p.fields %}
+        <label for="f_{{ f.name }}">{{ f.label }}{% if not f.required %} <span class="muted">(opcional)</span>{% endif %}
+          {% if f.secret and has_value[f.name] %}<span class="muted">(guardado; dejalo vacío para mantenerlo)</span>{% endif %}
+          {% if f.help %}<span class="muted"> · {{ f.help }}</span>{% endif %}</label>
+        <input id="f_{{ f.name }}" name="f_{{ f.name }}" type="{{ 'password' if f.secret else 'text' }}" placeholder="{{ f.placeholder }}"
+               value="{{ '' if f.secret else values.get(f.name, '') }}" autocomplete="{{ 'new-password' if f.secret else 'off' }}"
+               {% if f.required and not has_value[f.name] %}required{% endif %}>
+        {% endfor %}
         <p class="row"><button class="btn" type="submit">Guardar</button>
-          <span class="muted small">Se guarda cifrado y no se vuelve a mostrar.{% if after %} Después volvés a conectar la app.{% endif %}</span></p>
+          <span class="muted small">Se guarda cifrado y los secretos no se vuelven a mostrar.{% if after %} Después volvés a la app.{% endif %}</span></p>
       </form>
       {% endif %}
     </div>
 
     {% if source %}
     <div class="panel" id="test">
-      <h3>3. Probar la app</h3>
+      <h3>{{ '2.' if p.kind == 'app_key' else '3.' }} Probar</h3>
       <p class="muted small"><strong>Probar credenciales</strong> consulta a {{ p.name }} sin iniciar sesión.
-        <strong>Probar con inicio de sesión</strong> hace el flujo completo con permisos mínimos y descarta el token: no crea ninguna conexión.</p>
+        {% if p.kind != 'app_key' %}<strong>Probar con inicio de sesión</strong> hace el flujo completo con permisos mínimos y descarta el token: no crea ninguna conexión.{% endif %}</p>
       <div class="row">
         <form method="post" action="/settings/providers/{{ p.id }}/test"><input type="hidden" name="csrf_token" value="{{ csrf }}">
           <button class="btn secondary" type="submit">Probar credenciales</button></form>
+        {% if p.kind != 'app_key' %}
         <form method="post" action="/settings/providers/{{ p.id }}/test-login"><input type="hidden" name="csrf_token" value="{{ csrf }}">
           <button class="btn" type="submit">Probar con inicio de sesión</button></form>
+        {% endif %}
       </div>
       {% if test %}
       <p class="small muted">Última prueba ({{ 'con inicio de sesión' if test.kind == 'login' else 'de credenciales' }}) · {{ test.at | ts }} UTC</p>
@@ -70,7 +86,9 @@
     </form>
     {% endif %}
     <p class="muted small">En la nube también podés definirlas como variables de entorno o secretos:
-      <code>{{ env_names[0] }}</code> y <code>{{ env_names[1] }}</code> (o <code>{{ env_names[1] }}_FILE</code>).</p>
+      {% if p.kind != 'app_key' %}<code>{{ env_names[0] }}</code>{% if p.uses_client_secret %}, <code>{{ env_names[1] }}</code>{% endif %}{% endif %}
+      {% for f in p.fields %}{% if p.kind != 'app_key' or not loop.first %}, {% endif %}<code>LINKHUB_{{ p.id | upper }}_{{ f.name | upper }}</code>{% endfor %}
+      (o con <code>_FILE</code> al final, apuntando a un archivo).</p>
   </div>
 
   <aside class="side">

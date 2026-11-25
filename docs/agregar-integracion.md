@@ -7,6 +7,9 @@ Hay dos tipos de integraciones:
 
 - **Con cuenta** (`auth_type="oauth2"`): el usuario la conecta iniciando sesión en el proveedor. La app OAuth del
   proveedor se configura una vez desde el panel (Configuración) o por variables de entorno.
+- **Credenciales de la plataforma** (`auth_type="app"`, proveedor con `kind="app_key"` y `fields=[AppField(…)]`):
+  apps sin inicio de sesión (token de bot de Telegram, API key de Giphy). Se configuran en el panel y las acciones
+  reciben esos valores en `ctx.credentials` (y en `ctx.app`).
 - **Datos públicos** (`auth_type="none"`, `category="public"`): consultan información pública, no se conectan y solo
   pueden tener acciones de lectura. Ver la sección 5.
 
@@ -43,6 +46,11 @@ from .provider import PROVIDER
 
 Si varias integraciones del proveedor comparten código (por ejemplo, obtener el usuario), ponelo en
 `app/providers/<proveedor>/common.py`, como `google/common.py` o `microsoft/common.py`.
+
+Si el proveedor necesita algo más que client ID y secret (por ejemplo el token del bot de Discord), declaralo en
+`fields=[AppField("bot_token", "Token del bot")]`: aparece en el formulario y las acciones lo leen de
+`ctx.app["bot_token"]`. Para proveedores que devuelven el token en el fragmento de la URL (Trello) usá
+`kind="token_fragment"`. Con `verify=` agregás una verificación propia al botón "Probar credenciales".
 
 El refresh token estándar (`grant_type=refresh_token`) ya está resuelto. Solo hace falta `refresh=` o `finalize=`
 si el proveedor hace algo distinto (como Instagram, que canjea por un token de larga duración).

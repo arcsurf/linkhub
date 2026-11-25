@@ -103,11 +103,14 @@ def _validate(integ: Integration, folder: str, reg: Registry) -> None:
         raise RegistryError(f"{where}: id inválido (minúsculas, números y _)")
     if integ.category not in CATEGORY_LABELS:
         raise RegistryError(f"{where}: categoría desconocida '{integ.category}'")
-    if integ.auth_type == "oauth2":
+    if integ.auth_type in ("oauth2", "app"):
         if integ.provider not in reg.providers:
             raise RegistryError(f"{where}: el proveedor '{integ.provider}' no existe en app/providers/")
+        kind = reg.providers[integ.provider].kind
+        if (integ.auth_type == "app") != (kind == "app_key"):
+            raise RegistryError(f"{where}: auth_type='app' va con proveedores kind='app_key' (y oauth2 con OAuth)")
     elif integ.provider:
-        raise RegistryError(f"{where}: solo las integraciones oauth2 llevan provider")
+        raise RegistryError(f"{where}: solo las integraciones oauth2/app llevan provider")
     if integ.auth_type == "none":
         if integ.category != "public" or integ.scopes or integ.api_key_fields:
             raise RegistryError(f"{where}: auth_type=none va con category='public', sin scopes ni credenciales")
