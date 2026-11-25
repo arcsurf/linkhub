@@ -213,3 +213,10 @@ async def test_postiz_schedule(ihub, api):
     req = api.last("POST", "https://api.postiz.com/public/v1/posts")
     assert req.headers["authorization"] == "pos_abc"
     assert body(req)["posts"][0]["integration"] == {"id": "c1"}
+
+
+def test_x_weighted_len_counts_urls_after_newlines_as_23():
+    from app.integrations.x.actions import _weighted_len
+    assert _weighted_len("hola https://example.com/una/ruta/larguisima") == 5 + 23
+    assert _weighted_len("texto\n\nhttps://example.com/una/ruta/larguisima\n\n#tag") == 7 + 23 + 6
+    assert _weighted_len("🌱x") == 3
