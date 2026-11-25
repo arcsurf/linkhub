@@ -149,3 +149,21 @@ def test_catalog(hub):
         hub.get_action("linkedin", "nope")
     st = hub.connection_state(hub._integration("instagram"))
     assert st["state"] == "needs_app_credentials"
+
+
+async def test_linkedin_article_card_from_open_graph(hub, fake):
+    hub.repo.add_connection(T, "linkedin", {"access_token": "li-token"}, "x")
+    out = await hub.execute("linkedin", "create_linked_in_post",
+                            {"author": "urn:li:person:PfE1xxn0Ez", "commentary": "Hola #Test",
+                             "article": {"source": "https://news.example.com/nota"}}, confirm=True)
+    assert out["output"]["article"] == {"source": "https://news.example.com/nota",
+                                        "title": "Radware: API expuesta & claves filtradas", "has_thumbnail": True}
+    sent = json.loads([c for c in fake.calls if c.url.path == "/rest/posts"][-1].content)
+    assert sent["content"]["article"] == {"source": "https://news.example.com/nota",
+                                          "title": "Radware: API expuesta & claves filtradas",
+                                          "description": "Resumen de la nota", "thumbnail": "urn:li:image:9"}
+    with pytest.raises(HubError):
+        await hub.execute("linkedin", "create_linked_in_post",
+                          {"author": "urn:li:person:PfE1xxn0Ez", "commentary": "x",
+                           "article": {"source": "https://news.example.com/nota"},
+                           "images": [{"url": "https://img.example.com/a.jpg"}]}, confirm=True)
