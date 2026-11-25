@@ -3,25 +3,33 @@
 {% block topbar %}<span class="title">Instalar</span>{% endblock %}
 {% block content %}
 <h1>Conectar un cliente MCP</h1>
-<p class="muted">LinkHub expone un servidor MCP (streamable HTTP) en <code>{{ mcp_url }}</code>. Autenticá cada cliente con una API key.</p>
+<p class="muted">LinkHub expone un servidor MCP (streamable HTTP) en <code>{{ mcp_url }}</code>. Autenticá cada cliente con una API key en el header <code>x-linkhub-api-key</code> (también se acepta <code>Authorization: Bearer</code>). Elegí tu cliente y copiá la configuración.</p>
 
-<h2>Hermes</h2>
-<div class="panel stack">
-  <p class="muted small">Agregá esto en <code>~/.hermes/config.yaml</code> bajo <code>mcp_servers</code> y después ejecutá <code>/reload-mcp</code>:</p>
-  <div class="pre-wrap"><pre id="cfg-hermes">mcp_servers:
-  linkhub:
-    url: "{{ mcp_url }}"
-    headers:
-      x-linkhub-api-key: "{{ new_key or '<API_KEY>' }}"
-    timeout: 180
-    connect_timeout: 60</pre><button class="btn secondary sm" type="button" data-copy="cfg-hermes">Copiar</button></div>
+{% if not new_key %}<p class="muted small">Las recetas muestran <code>&lt;API_KEY&gt;</code>: <a href="#keys">creá una API key</a> y vuelven a aparecer con la clave ya puesta (una sola vez).</p>{% endif %}
+
+<div class="row client-filter" role="toolbar" aria-label="Filtrar clientes">
+  <input id="client-search" type="search" placeholder="Buscar cliente (Cursor, VS Code, Codex…)" aria-label="Buscar cliente">
+  <button class="btn secondary sm" type="button" data-kind="">Todos ({{ clients|length }})</button>
+  {% for k in kinds %}<button class="btn secondary sm" type="button" data-kind="{{ k }}">{{ k }}</button>{% endfor %}
 </div>
 
-<h2>Claude Code</h2>
-<div class="panel stack">
-  <div class="pre-wrap"><pre id="cfg-claude">claude mcp add --transport http linkhub {{ mcp_url }} --header "x-linkhub-api-key: {{ new_key or '<API_KEY>' }}"</pre><button class="btn secondary sm" type="button" data-copy="cfg-claude">Copiar</button></div>
-  <p class="muted small">Si el panel usa la CA interna de Caddy, el equipo del cliente tiene que confiar en ese certificado.</p>
+<div class="stack" id="clients">
+{% for c in clients %}
+<details class="panel client" id="client-{{ c.id }}" data-kind="{{ c.kind }}" data-name="{{ c.name|lower }} {{ c.id }}"{% if c.open %} open{% endif %}>
+  <summary><strong>{{ c.name }}</strong> <span class="badge">{{ c.kind }}</span></summary>
+  <div class="stack">
+    <p class="muted small">{{ c.where }}</p>
+    {% for sn in c.snippets %}
+    {% if c.snippets|length > 1 %}<p class="small"><strong>{{ sn.label }}</strong></p>{% endif %}
+    <div class="pre-wrap"><pre id="cfg-{{ c.id }}-{{ loop.index }}" data-lang="{{ sn.lang }}">{{ sn.code }}</pre><button class="btn secondary sm" type="button" data-copy="cfg-{{ c.id }}-{{ loop.index }}">Copiar</button></div>
+    {% endfor %}
+    {% for n in c.notes %}<p class="muted small">{{ n }}</p>{% endfor %}
+  </div>
+</details>
+{% endfor %}
 </div>
+<p class="muted small">Si el panel usa la CA interna de Caddy, el equipo del cliente tiene que confiar en ese certificado.</p>
+<p class="muted small">{{ unsupported_note }}</p>
 
 <h2 id="keys">API keys</h2>
 {% if new_key %}

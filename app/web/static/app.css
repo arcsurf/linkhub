@@ -293,3 +293,13 @@ a.state.setup:hover { background: var(--warn-soft); }
 .card .count { flex: none; min-width: 26px; height: 22px; padding: 0 7px; border-radius: 999px; display: grid;
   place-items: center; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; }
 .public-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+
+/* Instalar: clientes MCP */
+.client-filter { margin: 4px 0 12px; }
+.client-filter input[type=search] { flex: 1 1 260px; }
+.client-filter .btn.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+details.client > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: center; }
+details.client > summary::-webkit-details-marker { display: none; }
+details.client > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+details.client[open] > summary::before { transform: rotate(90deg); }
+details.client[open] > summary { margin-bottom: 10px; }

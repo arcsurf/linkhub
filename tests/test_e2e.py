@@ -150,9 +150,12 @@ def test_api_keys_from_panel(server):
         _login(c)
         page = c.get("/install")
         assert "x-linkhub-api-key" in page.text and "claude mcp add" in page.text
+        for name in ("Cursor", "VS Code", "Windsurf", "Codex", "Gemini CLI", "Claude Desktop", "Zed", "Goose"):
+            assert name in page.text, name
         created = c.post("/install/keys", data={"name": "test", "csrf_token": _csrf(page.text)})
         key = re.search(r'id="new-key">([^<]+)<', created.text).group(1)
         assert key.startswith("lhk_")
+        assert created.text.count(key) >= 10  # las recetas de los clientes ya vienen con la clave
         assert key not in c.get("/install").text  # se muestra una sola vez
         ok = httpx.post(f"{server}/mcp", headers={"x-linkhub-api-key": key, "accept": "application/json, text/event-stream"},
                         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})

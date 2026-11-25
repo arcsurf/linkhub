@@ -53,6 +53,38 @@
     if (row && !ev.target.closest("a,button,form")) window.location = row.getAttribute("data-href");
   });
 
+  // ---- Instalar: filtro de clientes MCP por texto y por tipo
+  (function () {
+    var box = document.getElementById("clients");
+    if (!box) return;
+    var search = document.getElementById("client-search");
+    var items = Array.prototype.slice.call(box.querySelectorAll("details.client"));
+    var kind = "";
+    function apply() {
+      var q = (search && search.value || "").trim().toLowerCase();
+      items.forEach(function (el) {
+        var ok = (!kind || el.getAttribute("data-kind") === kind) &&
+          (!q || el.getAttribute("data-name").indexOf(q) !== -1);
+        el.hidden = !ok;
+        if (q && ok) el.open = true;
+      });
+    }
+    if (search) search.addEventListener("input", apply);
+    document.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-kind]");
+      if (!b || b.tagName !== "BUTTON") return;
+      kind = b.getAttribute("data-kind");
+      document.querySelectorAll(".client-filter [data-kind]").forEach(function (x) {
+        x.classList.toggle("active", x === b);
+      });
+      apply();
+    });
+    if (location.hash.indexOf("#client-") === 0) {
+      var t = document.getElementById(location.hash.slice(1));
+      if (t) t.open = true;
+    }
+  })();
+
   // ---- buscador de conexiones (Ctrl/Cmd + K)
   var input = document.getElementById("app-search");
   if (!input) return;
