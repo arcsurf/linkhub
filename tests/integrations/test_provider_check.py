@@ -107,3 +107,13 @@ async def test_x_secret_mismatch_gets_specific_hint(ihub, api):
     assert "OAuth 2.0 Client Secret" in token["detail"] and "API Key Secret" in token["detail"]
     sent = api.last("POST", "https://api.x.com/2/oauth2/token")
     assert sent.headers["authorization"].startswith("Basic ")
+
+
+async def test_x_invalid_request_after_auth_means_credentials_ok(ihub, api):
+    ihub.repo.set_provider_app(T, "x", "Y2lkLWNvbi0zNC1jYXJhY3RlcmVzOjE6Y2k", "oauth2-client-secret")
+    api.add("POST", "https://api.x.com/2/oauth2/token",
+            {"error": "invalid_request", "error_description": "The method was either called with invalid arguments"},
+            status=400)
+    api.add("GET", "https://x.com/i/oauth2/authorize", httpx.Response(200, text="<html>ok</html>"))
+    res = await ihub.oauth.run_check("x")
+    assert res["checks"][0]["status"] == "ok", res

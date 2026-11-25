@@ -80,6 +80,10 @@ async def check_token_endpoint(http: httpx.AsyncClient, prov: Provider, client_i
                     "Client Secret → Regenerate, y pegá el nuevo. La app tiene que ser de tipo 'Web App, Automated "
                     "App or Bot' (cliente confidencial).")
         return Check(name, "fail", f"{prov.name} rechazó el Client ID o el secret.{hint} Respuesta: {body[:300]}")
+    if prov.id == "x" and resp.status_code == 400 and '"invalid_request"' in body:
+        # X valida primero la autenticación del cliente (401 si el secret no corresponde) y recién después el código:
+        # un 400 invalid_request con el código de prueba significa que el Client ID y el secret fueron aceptados.
+        return Check(name, "ok", f"{prov.name} aceptó las credenciales (rechazó solo el código de prueba, como se esperaba)")
     if GRANT_OK.search(body):
         return Check(name, "ok", f"{prov.name} aceptó las credenciales (rechazó solo el código de prueba, como se esperaba)")
     if REDIRECT_BAD.search(body):
