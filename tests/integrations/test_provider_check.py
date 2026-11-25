@@ -94,3 +94,16 @@ async def test_linkedin_token_probe_is_not_conclusive_but_bad_client_id_is_caugh
     api.add("GET", "https://www.linkedin.com/oauth/v2/authorization",
             httpx.Response(200, text="<html>The passed in client_id is invalid</html>"))
     assert (await ihub.oauth.run_check("linkedin"))["status"] == "fail"
+
+
+async def test_x_secret_mismatch_gets_specific_hint(ihub, api):
+    ihub.repo.set_provider_app(T, "x", "Y2lkLWNvbi0zNC1jYXJhY3RlcmVzOjE6Y2k", "api-key-secret-oauth1")
+    api.add("POST", "https://api.x.com/2/oauth2/token",
+            {"error": "unauthorized_client", "error_description": "Missing valid authorization header"}, status=401)
+    api.add("GET", "https://x.com/i/oauth2/authorize", httpx.Response(200, text="<html>ok</html>"))
+    res = await ihub.oauth.run_check("x")
+    token = res["checks"][0]
+    assert token["status"] == "fail"
+    assert "OAuth 2.0 Client Secret" in token["detail"] and "API Key Secret" in token["detail"]
+    sent = api.last("POST", "https://api.x.com/2/oauth2/token")
+    assert sent.headers["authorization"].startswith("Basic ")
