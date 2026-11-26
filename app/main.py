@@ -21,8 +21,8 @@ from .core.config import Settings, load_settings
 from .core.hub import Hub, build_hub
 from .core.logging import setup_logging
 from .mcp.server import build_mcp
-from .web.deps import LoginRequired
-from .web.routes import auth, connections, install, logs, public, settings as settings_routes
+from .web.deps import Forbidden, LoginRequired
+from .web.routes import auth, connections, install, logs, public, settings as settings_routes, users
 from .web.security import SecurityHeadersMiddleware, TenantMiddleware
 
 log = logging.getLogger("linkhub")
@@ -64,6 +64,10 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
     async def _login_required(request: Request, _: LoginRequired):
         return RedirectResponse("/login", status_code=303)
 
+    @app.exception_handler(Forbidden)
+    async def _forbidden(request: Request, _: Forbidden):
+        return JSONResponse({"error": "forbidden", "message": "Solo para administradores"}, status_code=403)
+
     @app.get("/healthz")
     async def healthz() -> dict[str, Any]:
         return {"status": "ok", "version": __version__, "integrations": sorted(hub.registry.integrations)}
@@ -77,7 +81,7 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
         return {"status": "ready"}
 
     app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "web" / "static")), name="static")
-    for module in (auth, connections, public, settings_routes, logs, install):
+    for module in (auth, connections, public, settings_routes, logs, install, users):
         app.include_router(module.router)
 
     # El servidor MCP va al final: atiende /mcp.

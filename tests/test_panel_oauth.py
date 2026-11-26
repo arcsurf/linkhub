@@ -25,7 +25,7 @@ def _app(settings):
 
 def _login(c: TestClient) -> None:
     r = c.get("/login")
-    c.post("/login", data={"password": "admin-pass", "csrf_token": _csrf(r.text)})
+    c.post("/login", data={"username": "admin", "password": "admin-pass", "csrf_token": _csrf(r.text)})
 
 
 def test_panel_oauth_callback_connects_linkedin(settings):

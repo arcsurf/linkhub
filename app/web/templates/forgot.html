@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Recuperar contraseña · LinkHub{% endblock %}
+{% block body %}
+<div class="login-wrap">
+  <div class="login">
+    <div class="brand"><span class="brand-mark">L</span><span><span class="brand-name">LinkHub</span><br><span class="brand-sub">Hub de integraciones</span></span></div>
+    {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.msg }}</div>{% endif %}
+    <div class="panel">
+      <h1 class="h-sm">Recuperar contraseña</h1>
+      {% if email_enabled %}
+      <p class="muted small">Escribí tu usuario o tu email. Si hay una cuenta con email registrado, te mandamos un link para elegir una contraseña nueva.</p>
+      <form method="post" action="/forgot">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <label for="login">Usuario o email</label>
+        <input id="login" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required>
+        <p class="row between"><button class="btn" type="submit">Mandarme el link</button><a class="small" href="/login">Volver</a></p>
+      </form>
+      {% else %}
+      <p class="muted small">La recuperación por email no está configurada en este LinkHub. Pedile a un administrador que te cambie la contraseña.</p>
+      <p><a class="small" href="/login">Volver</a></p>
+      {% endif %}
+    </div>
+    <p class="muted small">LinkHub v{{ version }} · {{ base_url }}</p>
+  </div>
+</div>
+{% endblock %}

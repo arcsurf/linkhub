@@ -14,6 +14,7 @@ from ..core.db.repositories import Repository
 from ..core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
 
 CACHE_TTL = 60
+USER_CACHE_TTL = 5    # cambios de contraseña / bajas se aplican en a lo sumo 5 s
 TOUCH_EVERY = 300
 
 
@@ -22,7 +23,8 @@ class TenantMiddleware:
 
     - /mcp: exige API key (header x-linkhub-api-key, x-clawlink-api-key o Authorization: Bearer). Las keys se
       guardan hasheadas en la base; se cachean 60 s en memoria para no consultar la base en cada llamada.
-    - resto: el tenant sale de la sesión del panel (por ahora siempre "default").
+    - resto: el tenant sale del usuario logueado en el panel. La sesión guarda el id del usuario y la marca de su
+      último cambio de contraseña: si el usuario se deshabilita o cambia la contraseña, la sesión deja de valer.
 
     Tiene que ir DENTRO de SessionMiddleware (agregarlo antes con add_middleware).
     """
@@ -55,6 +57,26 @@ class TenantMiddleware:
     def invalidate(self) -> None:
         self._cache.clear()
 
+    def _session_user(self, session: dict) -> dict[str, Any] | None:
+        uid, pwv = session.get("uid"), session.get("pwv")
+        if not isinstance(uid, int) or pwv is None:
+            return None
+        now = time.time()
+        # Mismo dict que el de API keys (main.py lo vacía con app.state.tenant_mw_invalidate al cambiar usuarios).
+        hit = self._cache.get(f"user:{uid}")
+        if hit and hit[0] > now:
+            user = hit[1]
+        else:
+            user = self.repo.get_user(uid)
+            self._cache[f"user:{uid}"] = (now + USER_CACHE_TTL, user)
+            if len(self._cache) > 10_000:
+                self._cache.clear()
+        if not user or user["disabled_at"] or user["tenant_disabled_at"]:
+            return None
+        if abs(float(user["password_changed_at"]) - float(pwv)) > 1e-6:
+            return None
+        return user
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
@@ -74,9 +96,15 @@ class TenantMiddleware:
                 return
             tenant = row["tenant_id"]
         else:
-            session = scope.get("session") or {}
-            if session.get("auth") is True:
-                tenant = session.get("tenant", DEFAULT_TENANT)
+            session = scope.get("session")
+            if session is not None and session.get("auth") is True:
+                user = self._session_user(session)
+                if user:
+                    tenant = user["tenant_id"]
+                    scope.setdefault("state", {})["user"] = user
+                else:
+                    # usuario borrado/deshabilitado, contraseña cambiada o sesión de la versión anterior
+                    session.clear()
         token = set_tenant(tenant)
         try:
             await self.app(scope, receive, send)

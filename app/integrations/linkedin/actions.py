@@ -8,6 +8,7 @@ import re
 from typing import Any
 from urllib.parse import quote
 
+from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.sdk import ActionContext, ActionError, raise_for_api
 
 API = "https://api.linkedin.com"
@@ -62,7 +63,10 @@ async def _upload_image(ctx: ActionContext, owner: str, image: dict[str, Any]) -
         raise_for_api(r, "Servidor de la imagen")
         data = r.content
     else:
-        media_dir = os.path.realpath(os.path.join(os.environ.get("LINKHUB_DATA_DIR", "./data"), "media"))
+        # Cada espacio tiene su carpeta (media/<tenant>); el espacio por defecto usa media/ (compatibilidad).
+        tenant = current_tenant()
+        media_dir = os.path.realpath(os.path.join(os.environ.get("LINKHUB_DATA_DIR", "./data"), "media",
+                                                  *([] if tenant == DEFAULT_TENANT else [tenant])))
         path = os.path.realpath(os.path.join(media_dir, os.path.basename(str(src))))
         if not path.startswith(media_dir + os.sep) or not os.path.isfile(path):
             raise ActionError(f"Imagen local no encontrada en {media_dir}: {src}")

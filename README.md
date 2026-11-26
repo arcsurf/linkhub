@@ -216,6 +216,25 @@ docker-compose up -d --no-build                         # o "docker compose" si 
 docker-compose logs -f linkhub    # "Base de LinkHub v1 detectada: marcándola como revisión 0001"
 ```
 
+## Usuarios, espacios (multitenant) y cifrado
+
+- **Ingreso con usuario y contraseña.** El primer arranque crea el administrador con `LINKHUB_ADMIN_USERNAME` /
+  `LINKHUB_ADMIN_PASSWORD` / `LINKHUB_ADMIN_EMAIL` (al actualizar desde la versión de contraseña única: usuario
+  `admin` con la misma contraseña de siempre). Las contraseñas se guardan con scrypt; nunca en claro.
+- **Un espacio (tenant) por cliente.** Desde **Usuarios** el administrador crea clientes (cada uno con su espacio) o
+  suma usuarios a un espacio existente. Cada espacio tiene sus propias conexiones, apps OAuth, API keys y registros, y
+  un usuario solo ve el suyo. Deshabilitar un espacio corta sus sesiones y sus API keys al instante.
+- **Credenciales cifradas por espacio** (envelope encryption): cada espacio tiene una clave de datos propia (Fernet) que
+  cifra todos sus tokens y secrets; esa clave se guarda cifrada con la clave maestra (`LINKHUB_SECRET_KEY`). Con la
+  clave de un cliente no se pueden leer los secretos de otro. Al actualizar, lo ya guardado se re-cifra solo.
+- **Recuperación de contraseña por email**: "¿Olvidaste la contraseña?" manda un link de un solo uso que vence en 30
+  minutos (configurá `LINKHUB_SMTP_*`). La respuesta es la misma exista o no la cuenta, hay límite de pedidos y, al
+  cambiar la contraseña, se cierran las sesiones abiertas y llega un aviso por correo. Sin SMTP, el admin puede mandar
+  la contraseña a mano desde Usuarios.
+- **Protecciones**: bloqueo tras 5 intentos fallidos (por IP y por usuario), CSRF en todos los formularios, cookie de
+  sesión firmada `HttpOnly`/`SameSite=Lax` (y `Secure` con HTTPS), sesión nueva en cada ingreso.
+- Registro abierto opcional (`LINKHUB_ALLOW_SIGNUP=true`): cualquiera crea su propio espacio en `/signup`.
+
 ## Arquitectura
 
 ```
@@ -244,7 +263,7 @@ Más detalle en [docs/agregar-integracion.md](docs/agregar-integracion.md).
 2. **Migraciones**: `LINKHUB_AUTO_MIGRATE=false` en las réplicas, y antes de cada deploy:
    `python -m app.core.db.migrate`.
 3. **Réplicas**: tantas como quieras detrás de un balanceador. Health checks: `/healthz` (vida) y `/readyz` (base).
-4. **Secretos**: `LINKHUB_SECRET_KEY(S)`, `LINKHUB_API_KEY`, `LINKHUB_ADMIN_PASSWORD` y las apps OAuth
+4. **Secretos**: `LINKHUB_SECRET_KEY(S)`, `LINKHUB_API_KEY`, `LINKHUB_ADMIN_PASSWORD` (solo el primer arranque), `LINKHUB_SMTP_PASSWORD` y las apps OAuth
    (`LINKHUB_<PROVEEDOR>_CLIENT_ID` / `_CLIENT_SECRET`, o `_CLIENT_SECRET_FILE`) desde el gestor de secretos de la
    nube, o desde el panel. Las apps OAuth son de la plataforma: todos los tenants las comparten y cada usuario solo
    inicia sesión.

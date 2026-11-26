@@ -91,16 +91,16 @@ def _csrf(html: str) -> str:
 
 def _login(c: httpx.Client) -> httpx.Response:
     r = c.get("/")
-    assert "Contraseña del panel" in r.text
-    return c.post("/login", data={"password": "e2e-admin", "csrf_token": _csrf(r.text)})
+    assert "Usuario o email" in r.text and "¿Olvidaste la contraseña?" in r.text
+    return c.post("/login", data={"username": "admin", "password": "e2e-admin", "csrf_token": _csrf(r.text)})
 
 
 def test_panel_login_and_pages(server):
     with httpx.Client(base_url=server, follow_redirects=True) as c:
         r = c.get("/")
-        bad = c.post("/login", data={"password": "nope", "csrf_token": _csrf(r.text)})
-        assert "Contraseña incorrecta" in bad.text
-        ok = c.post("/login", data={"password": "e2e-admin", "csrf_token": _csrf(bad.text)})
+        bad = c.post("/login", data={"username": "admin", "password": "nope", "csrf_token": _csrf(r.text)})
+        assert "Usuario o contraseña incorrectos" in bad.text
+        ok = c.post("/login", data={"username": "admin", "password": "e2e-admin", "csrf_token": _csrf(bad.text)})
         assert "Conexiones" in ok.text and 'id="app-search"' in ok.text
         assert "/integrations/gmail" in ok.text and "Pronto" in ok.text
 

@@ -1,6 +1,7 @@
 """Acceso a datos. Toda query que toque datos de usuario filtra por tenant_id.
 
-Las credenciales (de conexiones y de apps OAuth) se guardan cifradas con Fernet; nunca en claro.
+Las credenciales (de conexiones y de apps OAuth) se guardan cifradas con la clave propia de cada tenant (ver
+crypto.py); nunca en claro.
 """
 
 from __future__ import annotations
@@ -14,17 +15,84 @@ from typing import Any
 from sqlalchemy import Engine, and_, delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from ..crypto import Cipher, hash_api_key
+from ..crypto import (TENANT_PREFIX, Cipher, hash_api_key, hash_password, hash_token, new_data_key, new_token,
+                      verify_password)
 from .tables import (api_keys, connections, executions, integration_events, login_attempts, oauth_states,
-                     provider_apps, tenants)
+                     password_resets, provider_apps, tenants, users)
 
 STATE_TTL_SECONDS = 600
+RESET_TTL_SECONDS = 1800
+
+
+class TenantDisabled(RuntimeError):
+    pass
 
 
 class Repository:
     def __init__(self, engine: Engine, cipher: Cipher):
         self.engine = engine
-        self.cipher = cipher
+        self.cipher = cipher            # clave maestra: solo cifra las claves de los tenants (y datos v1)
+        self._tenant_ciphers: dict[str, Cipher] = {}
+
+    # ------------------------------------------------------------------ cifrado por tenant
+    def _tenant_cipher(self, tenant_id: str) -> Cipher:
+        cached = self._tenant_ciphers.get(tenant_id)
+        if cached:
+            return cached
+        with self.engine.begin() as c:
+            row = c.execute(select(tenants.c.dek_enc).where(tenants.c.id == tenant_id)).first()
+            if row is None:   # tenants creados antes de existir la tabla (o por código viejo): se dan de alta
+                c.execute(insert(tenants).values(id=tenant_id, name=tenant_id, created_at=time.time()))
+            dek_enc = row[0] if row else None
+            if not dek_enc:
+                dek_enc = self.cipher.encrypt({"k": new_data_key()})
+                # Solo la escribe si sigue vacía (otra réplica pudo crearla al mismo tiempo).
+                c.execute(update(tenants).where(and_(tenants.c.id == tenant_id, tenants.c.dek_enc.is_(None)))
+                          .values(dek_enc=dek_enc))
+                dek_enc = c.execute(select(tenants.c.dek_enc).where(tenants.c.id == tenant_id)).scalar_one()
+        cipher = Cipher([self.cipher.decrypt(dek_enc)["k"]])
+        self._tenant_ciphers[tenant_id] = cipher
+        return cipher
+
+    def _enc(self, tenant_id: str, data: dict[str, Any]) -> str:
+        return TENANT_PREFIX + self._tenant_cipher(tenant_id).encrypt(data)
+
+    def _dec(self, tenant_id: str, token: str) -> dict[str, Any]:
+        if token.startswith(TENANT_PREFIX):
+            return self._tenant_cipher(tenant_id).decrypt(token[len(TENANT_PREFIX):])
+        return self.cipher.decrypt(token)   # formato v1, antes de ensure_tenant_keys
+
+    def ensure_tenant_keys(self) -> int:
+        """Crea la clave de cada tenant y re-cifra con ella lo que quedó con la clave maestra. Idempotente."""
+        moved = 0
+        with self.engine.connect() as c:
+            tenant_ids = [r[0] for r in c.execute(select(tenants.c.id)).all()]
+        for tid in tenant_ids:
+            self._tenant_cipher(tid)
+            with self.engine.begin() as c:
+                for r in c.execute(select(connections.c.id, connections.c.credentials_enc)
+                                   .where(connections.c.tenant_id == tid)).all():
+                    if not r[1].startswith(TENANT_PREFIX):
+                        c.execute(update(connections).where(connections.c.id == r[0])
+                                  .values(credentials_enc=self._enc(tid, self.cipher.decrypt(r[1]))))
+                        moved += 1
+                for r in c.execute(select(provider_apps.c.provider, provider_apps.c.client_secret_enc)
+                                   .where(provider_apps.c.tenant_id == tid)).all():
+                    if not r[1].startswith(TENANT_PREFIX):
+                        c.execute(update(provider_apps).where(and_(provider_apps.c.tenant_id == tid,
+                                                                   provider_apps.c.provider == r[0]))
+                                  .values(client_secret_enc=self._enc(tid, self.cipher.decrypt(r[1]))))
+                        moved += 1
+        return moved
+
+    def rotate_master_key(self) -> int:
+        """Re-cifra las claves de los tenants con la primera clave maestra (tras sumar una en LINKHUB_SECRET_KEYS)."""
+        n = 0
+        with self.engine.begin() as c:
+            for r in c.execute(select(tenants.c.id, tenants.c.dek_enc).where(tenants.c.dek_enc.is_not(None))).all():
+                c.execute(update(tenants).where(tenants.c.id == r[0]).values(dek_enc=self.cipher.rotate(r[1])))
+                n += 1
+        return n
 
     def ping(self) -> bool:
         with self.engine.connect() as c:
@@ -36,6 +104,159 @@ class Repository:
         with self.engine.begin() as c:
             if not c.execute(select(tenants.c.id).where(tenants.c.id == tenant_id)).first():
                 c.execute(insert(tenants).values(id=tenant_id, name=name, created_at=time.time()))
+
+    def create_tenant(self, name: str) -> str:
+        tenant_id = "t_" + secrets.token_hex(8)
+        with self.engine.begin() as c:
+            c.execute(insert(tenants).values(id=tenant_id, name=name.strip()[:200] or tenant_id,
+                                             created_at=time.time(),
+                                             dek_enc=self.cipher.encrypt({"k": new_data_key()})))
+        return tenant_id
+
+    def get_tenant(self, tenant_id: str) -> dict[str, Any] | None:
+        with self.engine.connect() as c:
+            row = c.execute(select(tenants.c.id, tenants.c.name, tenants.c.created_at, tenants.c.disabled_at)
+                            .where(tenants.c.id == tenant_id)).mappings().first()
+        return dict(row) if row else None
+
+    def list_tenants(self) -> list[dict[str, Any]]:
+        with self.engine.connect() as c:
+            rows = c.execute(select(tenants.c.id, tenants.c.name, tenants.c.created_at, tenants.c.disabled_at)
+                             .order_by(tenants.c.created_at)).mappings().all()
+        return [dict(r) for r in rows]
+
+    def set_tenant_disabled(self, tenant_id: str, disabled: bool) -> None:
+        with self.engine.begin() as c:
+            c.execute(update(tenants).where(tenants.c.id == tenant_id)
+                      .values(disabled_at=time.time() if disabled else None))
+
+    # ------------------------------------------------------------------ usuarios
+    _USER_COLS = (users.c.id, users.c.tenant_id, users.c.username, users.c.email, users.c.is_admin,
+                  users.c.password_changed_at, users.c.created_at, users.c.last_login_at, users.c.disabled_at)
+
+    def count_users(self) -> int:
+        with self.engine.connect() as c:
+            return int(c.execute(select(func.count()).select_from(users)).scalar_one())
+
+    def create_user(self, tenant_id: str, username: str, email: str, password: str, is_admin: bool = False) -> int:
+        now = time.time()
+        with self.engine.begin() as c:
+            r = c.execute(insert(users).values(
+                tenant_id=tenant_id, username=username.strip().lower(), email=email.strip().lower(),
+                password_hash=hash_password(password), is_admin=is_admin, password_changed_at=now, created_at=now))
+            return int(r.inserted_primary_key[0])
+
+    def username_taken(self, username: str) -> bool:
+        with self.engine.connect() as c:
+            return c.execute(select(users.c.id).where(users.c.username == username.strip().lower())).first() is not None
+
+    def get_user(self, user_id: int) -> dict[str, Any] | None:
+        with self.engine.connect() as c:
+            row = c.execute(select(*self._USER_COLS, tenants.c.name.label("tenant_name"),
+                                   tenants.c.disabled_at.label("tenant_disabled_at"))
+                            .join(tenants, tenants.c.id == users.c.tenant_id)
+                            .where(users.c.id == int(user_id))).mappings().first()
+        return dict(row) if row else None
+
+    def find_user(self, login: str) -> dict[str, Any] | None:
+        """Por usuario o por email (si el email es de una sola cuenta)."""
+        login = login.strip().lower()
+        with self.engine.connect() as c:
+            row = c.execute(select(users.c.id).where(users.c.username == login)).first()
+            if not row and "@" in login:
+                rows = c.execute(select(users.c.id).where(users.c.email == login)).all()
+                row = rows[0] if len(rows) == 1 else None
+        return self.get_user(row[0]) if row else None
+
+    def users_by_email(self, email: str) -> list[dict[str, Any]]:
+        with self.engine.connect() as c:
+            ids = [r[0] for r in c.execute(select(users.c.id).where(users.c.email == email.strip().lower())).all()]
+        return [u for u in (self.get_user(i) for i in ids) if u]
+
+    def authenticate(self, login: str, password: str) -> dict[str, Any] | None:
+        user = self.find_user(login)
+        with self.engine.connect() as c:
+            stored = c.execute(select(users.c.password_hash).where(users.c.id == user["id"])).scalar_one() \
+                if user else None
+        ok = verify_password(password, stored)   # corre scrypt aunque el usuario no exista
+        if not ok or not user or user["disabled_at"] or user["tenant_disabled_at"]:
+            return None
+        with self.engine.begin() as c:
+            c.execute(update(users).where(users.c.id == user["id"]).values(last_login_at=time.time()))
+        return user
+
+    def list_users(self) -> list[dict[str, Any]]:
+        with self.engine.connect() as c:
+            rows = c.execute(select(*self._USER_COLS, tenants.c.name.label("tenant_name"),
+                                    tenants.c.disabled_at.label("tenant_disabled_at"))
+                             .join(tenants, tenants.c.id == users.c.tenant_id)
+                             .order_by(tenants.c.created_at, users.c.id)).mappings().all()
+        return [dict(r) for r in rows]
+
+    def set_password(self, user_id: int, password: str) -> None:
+        with self.engine.begin() as c:
+            c.execute(update(users).where(users.c.id == int(user_id))
+                      .values(password_hash=hash_password(password), password_changed_at=time.time()))
+            c.execute(delete(password_resets).where(password_resets.c.user_id == int(user_id)))
+
+    def check_password(self, user_id: int, password: str) -> bool:
+        with self.engine.connect() as c:
+            stored = c.execute(select(users.c.password_hash).where(users.c.id == int(user_id))).scalar()
+        return verify_password(password, stored)
+
+    def set_email(self, user_id: int, email: str) -> None:
+        with self.engine.begin() as c:
+            c.execute(update(users).where(users.c.id == int(user_id)).values(email=email.strip().lower()))
+
+    def set_user_disabled(self, user_id: int, disabled: bool) -> None:
+        with self.engine.begin() as c:
+            # deshabilitar también cambia password_changed_at: invalida las sesiones abiertas
+            values = dict(disabled_at=time.time(), password_changed_at=time.time()) if disabled \
+                else dict(disabled_at=None)
+            c.execute(update(users).where(users.c.id == int(user_id)).values(**values))
+
+    def count_admins(self) -> int:
+        with self.engine.connect() as c:
+            return int(c.execute(select(func.count()).select_from(users).where(and_(
+                users.c.is_admin.is_(True), users.c.disabled_at.is_(None)))).scalar_one())
+
+    # ------------------------------------------------------------------ recuperación de contraseña
+    def create_password_reset(self, user_id: int, ttl: int = RESET_TTL_SECONDS) -> str:
+        token, now = new_token(), time.time()
+        with self.engine.begin() as c:
+            c.execute(delete(password_resets).where(password_resets.c.expires_at < now))
+            c.execute(insert(password_resets).values(token_hash=hash_token(token), user_id=int(user_id),
+                                                     created_at=now, expires_at=now + ttl))
+        return token
+
+    def recent_resets(self, user_id: int, window: int) -> int:
+        with self.engine.connect() as c:
+            return int(c.execute(select(func.count()).select_from(password_resets).where(and_(
+                password_resets.c.user_id == int(user_id),
+                password_resets.c.created_at > time.time() - window))).scalar_one())
+
+    def peek_password_reset(self, token: str) -> dict[str, Any] | None:
+        with self.engine.connect() as c:
+            row = c.execute(select(password_resets).where(password_resets.c.token_hash == hash_token(token))
+                            ).mappings().first()
+        if not row or row["used_at"] or row["expires_at"] < time.time():
+            return None
+        user = self.get_user(row["user_id"])
+        return user if user and not user["disabled_at"] and not user["tenant_disabled_at"] else None
+
+    def consume_password_reset(self, token: str, new_password: str) -> dict[str, Any] | None:
+        """Cambia la contraseña con un token válido (un solo uso). Devuelve el usuario o None."""
+        user = self.peek_password_reset(token)
+        if not user:
+            return None
+        with self.engine.begin() as c:
+            r = c.execute(update(password_resets).where(and_(password_resets.c.token_hash == hash_token(token),
+                                                              password_resets.c.used_at.is_(None)))
+                          .values(used_at=time.time()))
+            if r.rowcount != 1:
+                return None
+        self.set_password(user["id"], new_password)
+        return user
 
     def ensure_api_key(self, tenant_id: str, name: str, key: str) -> None:
         """Siembra una API key conocida (p. ej. LINKHUB_API_KEY del .env) si todavía no está."""
@@ -53,8 +274,9 @@ class Repository:
 
     def resolve_api_key(self, key: str) -> dict[str, Any] | None:
         with self.engine.connect() as c:
-            row = c.execute(select(api_keys).where(and_(api_keys.c.key_hash == hash_api_key(key),
-                                                        api_keys.c.revoked_at.is_(None)))).mappings().first()
+            row = c.execute(select(api_keys).join(tenants, tenants.c.id == api_keys.c.tenant_id)
+                            .where(and_(api_keys.c.key_hash == hash_api_key(key), api_keys.c.revoked_at.is_(None),
+                                        tenants.c.disabled_at.is_(None)))).mappings().first()
         return dict(row) if row else None
 
     def touch_api_key(self, key_id: int) -> None:
@@ -78,7 +300,7 @@ class Repository:
     # ------------------------------------------------------------------ apps OAuth por proveedor
     def set_provider_app(self, tenant_id: str, provider: str, client_id: str, client_secret: str,
                          extra: dict[str, str] | None = None) -> None:
-        values = dict(client_id=client_id, client_secret_enc=self.cipher.encrypt({"s": client_secret, "f": extra or {}}),
+        values = dict(client_id=client_id, client_secret_enc=self._enc(tenant_id, {"s": client_secret, "f": extra or {}}),
                       updated_at=time.time())
         with self.engine.begin() as c:
             r = c.execute(update(provider_apps).where(and_(provider_apps.c.tenant_id == tenant_id,
@@ -92,7 +314,7 @@ class Repository:
                                                              provider_apps.c.provider == provider))).mappings().first()
         if not row:
             return None
-        return row["client_id"], self.cipher.decrypt(row["client_secret_enc"])["s"]
+        return row["client_id"], self._dec(tenant_id, row["client_secret_enc"])["s"]
 
     def get_provider_fields(self, tenant_id: str, provider: str) -> dict[str, str] | None:
         """client_id, client_secret y los campos extra del proveedor (todo descifrado)."""
@@ -101,7 +323,7 @@ class Repository:
                                                              provider_apps.c.provider == provider))).mappings().first()
         if not row:
             return None
-        data = self.cipher.decrypt(row["client_secret_enc"])
+        data = self._dec(tenant_id, row["client_secret_enc"])
         return {"client_id": row["client_id"], "client_secret": data.get("s", ""), **(data.get("f") or {})}
 
     def list_provider_apps(self, tenant_id: str) -> dict[str, str]:
@@ -119,6 +341,7 @@ class Repository:
     def add_connection(self, tenant_id: str, integration: str, credentials: dict[str, Any],
                        label: str | None = None) -> int:
         now = time.time()
+        enc = self._enc(tenant_id, credentials)   # antes de abrir la transacción (puede crear la clave del tenant)
         with self.engine.begin() as c:
             # La nueva conexión pasa a ser la predeterminada de esa integración.
             c.execute(update(connections).where(and_(connections.c.tenant_id == tenant_id,
@@ -126,7 +349,7 @@ class Repository:
                       .values(is_default=False))
             r = c.execute(insert(connections).values(
                 tenant_id=tenant_id, integration=integration, label=label,
-                credentials_enc=self.cipher.encrypt(credentials), is_default=True, status="healthy",
+                credentials_enc=enc, is_default=True, status="healthy",
                 created_at=now, updated_at=now))
             return int(r.inserted_primary_key[0])
 
@@ -134,9 +357,10 @@ class Repository:
         return and_(connections.c.tenant_id == tenant_id, connections.c.id == int(connection_id))
 
     def update_credentials(self, tenant_id: str, connection_id: int, credentials: dict[str, Any]) -> None:
+        enc = self._enc(tenant_id, credentials)
         with self.engine.begin() as c:
             c.execute(update(connections).where(self._conn_where(tenant_id, connection_id))
-                      .values(credentials_enc=self.cipher.encrypt(credentials), updated_at=time.time()))
+                      .values(credentials_enc=enc, updated_at=time.time()))
 
     def set_health(self, tenant_id: str, connection_id: int, status: str, reason: str | None = None) -> None:
         with self.engine.begin() as c:
@@ -188,7 +412,7 @@ class Repository:
         if not row:
             return None
         conn = self._public_conn(row)
-        conn["credentials"] = self.cipher.decrypt(row["credentials_enc"])
+        conn["credentials"] = self._dec(tenant_id, row["credentials_enc"])
         return conn
 
     def delete_connection(self, tenant_id: str, connection_id: int) -> bool:
@@ -338,7 +562,8 @@ class Repository:
     def record_login_failure(self, ip: str, window: int) -> None:
         now = time.time()
         with self.engine.begin() as c:
-            c.execute(delete(login_attempts).where(login_attempts.c.at < now - window))
+            # limpia lo viejo (hay contadores de 5 min y de 1 h en la misma tabla)
+            c.execute(delete(login_attempts).where(login_attempts.c.at < now - max(window, 86400)))
             c.execute(insert(login_attempts).values(ip=ip, at=now))
 
     def clear_login_failures(self, ip: str) -> None:

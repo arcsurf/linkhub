@@ -5,8 +5,8 @@ Funciona igual en SQLite (local) y en PostgreSQL (nube). Todas las tablas de dat
 
 from __future__ import annotations
 
-from sqlalchemy import (Boolean, Column, Float, ForeignKey, Index, Integer, MetaData, String, Table, Text, true,
-                        UniqueConstraint)
+from sqlalchemy import (Boolean, Column, Float, ForeignKey, Index, Integer, MetaData, String, Table, Text, false,
+                        true, UniqueConstraint)
 
 metadata = MetaData()
 
@@ -15,6 +15,31 @@ tenants = Table(
     Column("id", String(64), primary_key=True),
     Column("name", String(200), nullable=False),
     Column("created_at", Float, nullable=False),
+    Column("dek_enc", Text),          # clave de datos del tenant, cifrada con la clave maestra
+    Column("disabled_at", Float),
+)
+
+users = Table(
+    "users", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("tenant_id", String(64), ForeignKey("tenants.id"), nullable=False, index=True),
+    Column("username", String(64), nullable=False, unique=True),     # siempre en minúsculas
+    Column("email", String(320), nullable=False, index=True),       # siempre en minúsculas
+    Column("password_hash", String(200), nullable=False),
+    Column("is_admin", Boolean, nullable=False, server_default=false()),  # administra la plataforma
+    Column("password_changed_at", Float, nullable=False),
+    Column("created_at", Float, nullable=False),
+    Column("last_login_at", Float),
+    Column("disabled_at", Float),
+)
+
+password_resets = Table(
+    "password_resets", metadata,
+    Column("token_hash", String(64), primary_key=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("created_at", Float, nullable=False),
+    Column("expires_at", Float, nullable=False),
+    Column("used_at", Float),
 )
 
 api_keys = Table(

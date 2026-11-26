@@ -6,6 +6,7 @@ estado propio: todo vive en la base, así que se pueden correr varias réplicas 
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import httpx
@@ -17,6 +18,7 @@ from .db.engine import make_engine
 from .db.migrate import upgrade
 from .db.repositories import Repository
 from .errors import HubError
+from .mailer import Mailer
 from .registry import Registry, load_registry
 from .services.catalog import CatalogService
 from .services.connections import ConnectionService
@@ -26,6 +28,20 @@ from .services.provider_apps import ProviderApps
 from .tenancy import DEFAULT_TENANT
 
 __all__ = ["Hub", "HubError", "MAX_INLINE_RESULT_CHARS", "build_hub"]
+
+log = logging.getLogger("linkhub")
+
+
+def bootstrap_admin(settings: Settings, repo: Repository) -> None:
+    """Primer arranque (o actualización desde la versión de contraseña única): crea el usuario administrador
+    en el tenant por defecto con LINKHUB_ADMIN_USERNAME / LINKHUB_ADMIN_PASSWORD / LINKHUB_ADMIN_EMAIL."""
+    if repo.count_users():
+        return
+    if not settings.admin_password:
+        raise RuntimeError("No hay usuarios: definí LINKHUB_ADMIN_PASSWORD para crear el primer administrador")
+    repo.create_user(DEFAULT_TENANT, settings.admin_username, settings.admin_email, settings.admin_password,
+                     is_admin=True)
+    log.info("Usuario administrador %r creado en el tenant por defecto", settings.admin_username)
 
 
 class Hub:
@@ -40,6 +56,7 @@ class Hub:
         self.connections = ConnectionService(settings, registry, repo, self.http, self.apps)
         self.oauth = OAuthService(settings, registry, repo, self.http, self.connections, self.apps)
         self.executor = Executor(repo, self.catalog, self.connections)
+        self.mailer: Mailer = Mailer(settings)
 
     # ------------------------------------------------------------------ catálogo
     def _integration(self, integration_id: str) -> Integration:
@@ -109,4 +126,8 @@ def build_hub(settings: Settings, http: httpx.AsyncClient | None = None,
     repo = Repository(engine, Cipher(settings.secret_keys))
     repo.ensure_tenant(DEFAULT_TENANT, "Default")
     repo.ensure_api_key(DEFAULT_TENANT, "LINKHUB_API_KEY (.env)", settings.api_key)
+    moved = repo.ensure_tenant_keys()
+    if moved:
+        log.info("Cifrado por tenant: %d credenciales re-cifradas con la clave de su tenant", moved)
+    bootstrap_admin(settings, repo)
     return Hub(settings, repo, registry or load_registry(settings.enabled_integrations), http=http)

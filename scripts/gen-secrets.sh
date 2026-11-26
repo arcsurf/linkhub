@@ -22,6 +22,6 @@ sed -e "s|^LINKHUB_SECRET_KEY=.*|LINKHUB_SECRET_KEY=${FERNET}|" \
     .env.example > .env
 chmod 600 .env
 echo "Creado .env para https://${HOST}"
-echo "  Contraseña del panel: ${ADMIN}"
+echo "  Panel: usuario admin / contraseña ${ADMIN} (cambiala en Mi cuenta y cargá tu email)"
 echo "  API key para Hermes:  ${API_KEY}"
 echo "(quedan guardadas en .env, con permisos 600)"

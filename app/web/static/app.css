@@ -303,3 +303,12 @@ details.client > summary::-webkit-details-marker { display: none; }
 details.client > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
 details.client[open] > summary::before { transform: rotate(90deg); }
 details.client[open] > summary { margin-bottom: 10px; }
+
+/* Usuarios / cuenta */
+.h-sm { font-size: 18px; margin: 0 0 8px; }
+label.inline { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; margin: 6px 16px 6px 0; }
+details.inline-form { display: inline-block; }
+details.inline-form > summary { list-style: none; cursor: pointer; }
+details.inline-form > summary::-webkit-details-marker { display: none; }
+details.inline-form[open] form { margin-top: 6px; }
+.flash.warn { color: var(--warn); background: var(--warn-soft); }

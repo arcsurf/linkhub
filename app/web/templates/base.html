@@ -14,7 +14,7 @@
   <aside class="sidebar">
     <a class="brand" href="/">
       <span class="brand-mark">L</span>
-      <span class="brand-text"><span class="brand-name">LinkHub</span><br><span class="brand-sub">Espacio personal</span></span>
+      <span class="brand-text"><span class="brand-name">LinkHub</span><br><span class="brand-sub">{{ user.tenant_name if user else "Espacio personal" }}</span></span>
     </a>
     <nav class="nav">
       <a href="/" class="{{ 'active' if active == 'connections' }}" title="Conexiones">
@@ -32,9 +32,17 @@
       <a href="/settings" class="{{ 'active' if active == 'settings' }}" title="Configuración">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         <span>Configuración</span></a>
+      <a href="/account" class="{{ 'active' if active == 'account' }}" title="Mi cuenta">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span>Mi cuenta</span></a>
+      {% if user and user.is_admin %}
+      <a href="/users" class="{{ 'active' if active == 'users' }}" title="Usuarios">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.5a7 7 0 0 1 4 6.5"/></svg>
+        <span>Usuarios</span></a>
+      {% endif %}
     </nav>
     <div class="sidebar-foot">
-      <span class="grow">v{{ version }}</span>
+      <span class="grow small" title="v{{ version }}">{{ user.username if user else "" }}<br><span class="muted">v{{ version }}</span></span>
       <button class="icon-btn" type="button" data-theme-toggle title="Cambiar tema" aria-label="Cambiar tema">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
       </button>

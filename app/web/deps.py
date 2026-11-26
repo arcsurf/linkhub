@@ -44,7 +44,32 @@ def settings(request: Request) -> Settings:
 
 
 def logged_in(request: Request) -> bool:
-    return request.session.get("auth") is True
+    # TenantMiddleware valida la sesión contra la base y deja el usuario en request.state.user
+    return request.session.get("auth") is True and current_user(request) is not None
+
+
+def current_user(request: Request) -> dict[str, Any] | None:
+    return getattr(request.state, "user", None)
+
+
+def start_session(request: Request, user: dict[str, Any]) -> None:
+    """Sesión nueva (evita fijación de sesión): solo el id, el tenant y la marca del último cambio de clave."""
+    request.session.clear()
+    request.session.update(auth=True, uid=int(user["id"]), tenant=user["tenant_id"],
+                           pwv=float(user["password_changed_at"]))
+    request.app.state.tenant_mw_invalidate()
+
+
+class Forbidden(Exception):
+    """Se convierte en un 403 (ver main.py)."""
+
+
+def require_admin(request: Request) -> dict[str, Any]:
+    require_login(request)
+    user = current_user(request)
+    if not user or not user["is_admin"]:
+        raise Forbidden()
+    return user
 
 
 def require_login(request: Request) -> None:
@@ -78,5 +103,6 @@ def flash(request: Request, kind: str, msg: str) -> None:
 def render(request: Request, name: str, active: str = "", **ctx: Any) -> HTMLResponse:
     s = settings(request)
     ctx.update(request=request, csrf=csrf_token(request), version=__version__, base_url=s.base_url,
-               flash=request.session.pop("flash", None), active=active)
+               flash=request.session.pop("flash", None), active=active, user=current_user(request),
+               email_enabled=hub(request).mailer.enabled, allow_signup=s.allow_signup)
     return TEMPLATES.TemplateResponse(request, name, ctx)

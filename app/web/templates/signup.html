@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Crear cuenta · LinkHub{% endblock %}
+{% block body %}
+<div class="login-wrap">
+  <div class="login">
+    <div class="brand"><span class="brand-mark">L</span><span><span class="brand-name">LinkHub</span><br><span class="brand-sub">Hub de integraciones</span></span></div>
+    {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.msg }}</div>{% endif %}
+    <div class="panel">
+      <h1 class="h-sm">Crear tu espacio</h1>
+      <p class="muted small">Cada espacio tiene sus propias conexiones y API keys, cifradas con una clave exclusiva.</p>
+      <form method="post" action="/signup">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <label for="organization">Organización <span class="muted">(opcional)</span></label>
+        <input id="organization" name="organization" type="text" maxlength="200">
+        <label for="username">Usuario</label>
+        <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" pattern="[a-z0-9][a-z0-9._-]{2,39}" required>
+        <label for="email">Email <span class="muted">(para recuperar la contraseña)</span></label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+        <label for="password">Contraseña <span class="muted">(mínimo 10 caracteres)</span></label>
+        <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+        <label for="password2">Repetila</label>
+        <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="10" required>
+        <p class="row between"><button class="btn" type="submit">Crear cuenta</button><a class="small" href="/login">Ya tengo cuenta</a></p>
+      </form>
+    </div>
+    <p class="muted small">LinkHub v{{ version }} · {{ base_url }}</p>
+  </div>
+</div>
+{% endblock %}

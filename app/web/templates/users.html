@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Usuarios · LinkHub{% endblock %}
+{% block topbar %}<span class="title">Usuarios</span>{% endblock %}
+{% block content %}
+<h1>Usuarios y espacios</h1>
+<p class="muted">Cada espacio (tenant) es un cliente: tiene sus propias conexiones, apps OAuth, API keys y registros, y sus credenciales se cifran con una clave exclusiva. Un usuario solo ve su espacio.</p>
+{% if not email_enabled %}<div class="flash warn">El correo saliente no está configurado: la recuperación de contraseña por email y las invitaciones están desactivadas. Configurá <code>LINKHUB_SMTP_*</code> en el <code>.env</code>.</div>{% endif %}
+
+<h2>Espacios</h2>
+<div class="panel flush"><div class="table-scroll"><table>
+  <tr><th>Nombre</th><th>ID</th><th>Usuarios</th><th>Estado</th><th></th></tr>
+  {% for t in tenants %}
+  <tr>
+    <td>{{ t.name }}</td><td><code>{{ t.id }}</code></td>
+    <td>{{ users | selectattr("tenant_id", "equalto", t.id) | list | length }}</td>
+    <td>{% if t.disabled_at %}<span class="badge err">Deshabilitado</span>{% else %}<span class="badge ok">Activo</span>{% endif %}</td>
+    <td class="actions">{% if t.id != user.tenant_id or t.disabled_at %}
+      <form method="post" action="/tenants/{{ t.id }}/toggle" data-confirm="{{ '¿Habilitar' if t.disabled_at else '¿Deshabilitar' }} el espacio {{ t.name }}? {{ '' if t.disabled_at else 'Sus usuarios y API keys dejan de funcionar.' }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <button class="btn {{ 'secondary' if t.disabled_at else 'danger' }} sm" type="submit">{{ 'Habilitar' if t.disabled_at else 'Deshabilitar' }}</button>
+      </form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table></div></div>
+
+<h2>Usuarios</h2>
+<div class="panel flush"><div class="table-scroll"><table>
+  <tr><th>Usuario</th><th>Email</th><th>Espacio</th><th>Último ingreso</th><th>Estado</th><th></th></tr>
+  {% for u in users %}
+  <tr>
+    <td><strong>{{ u.username }}</strong>{% if u.is_admin %} <span class="badge accent">Admin</span>{% endif %}</td>
+    <td>{{ u.email or "—" }}</td>
+    <td>{{ u.tenant_name }}</td>
+    <td class="muted">{{ u.last_login_at | ago }}</td>
+    <td>{% if u.disabled_at %}<span class="badge err">Deshabilitado</span>{% else %}<span class="badge ok">Activo</span>{% endif %}</td>
+    <td class="actions"><div class="row">
+      {% if email_enabled and u.email %}
+      <form method="post" action="/users/{{ u.id }}/reset"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <button class="btn secondary sm" type="submit" title="Le manda un link para elegir una contraseña nueva">Mandar link</button></form>
+      {% endif %}
+      <details class="inline-form"><summary class="btn secondary sm">Cambiar clave</summary>
+        <form class="row" method="post" action="/users/{{ u.id }}/password"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <input name="password" type="password" autocomplete="new-password" minlength="10" placeholder="Nueva (mín. 10)" aria-label="Contraseña nueva para {{ u.username }}" required>
+          <button class="btn sm" type="submit">Guardar</button></form>
+      </details>
+      {% if u.id != user.id %}
+      <form method="post" action="/users/{{ u.id }}/toggle" data-confirm="{{ '¿Habilitar' if u.disabled_at else '¿Deshabilitar' }} a {{ u.username }}?">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <button class="btn {{ 'secondary' if u.disabled_at else 'danger' }} sm" type="submit">{{ 'Habilitar' if u.disabled_at else 'Deshabilitar' }}</button></form>
+      {% endif %}
+    </div></td>
+  </tr>
+  {% endfor %}
+</table></div></div>
+
+<h2 id="new">Nuevo usuario</h2>
+<form class="panel" method="post" action="/users">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <label>Espacio</label>
+  <div class="row">
+    <label class="inline"><input type="radio" name="tenant_mode" value="new" checked> Cliente nuevo (espacio propio)</label>
+    <label class="inline"><input type="radio" name="tenant_mode" value="existing"> En un espacio existente</label>
+  </div>
+  <label for="organization">Nombre del cliente <span class="muted">(espacio nuevo)</span></label>
+  <input id="organization" name="organization" type="text" maxlength="200" placeholder="p. ej. Acme S.A.">
+  <label for="tenant_id">Espacio existente</label>
+  <select id="tenant_id" name="tenant_id">{% for t in tenants %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>
+  <label for="username">Usuario</label>
+  <input id="username" name="username" type="text" autocapitalize="none" pattern="[a-z0-9][a-z0-9._-]{2,39}" required>
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" required>
+  {% if email_enabled %}
+  <label class="inline"><input type="checkbox" name="send_link" value="1" checked> Mandarle un link por email para que elija su contraseña</label>
+  {% endif %}
+  <label for="password">Contraseña inicial <span class="muted">{{ '(si no mandás el link)' if email_enabled else '(mínimo 10 caracteres)' }}</span></label>
+  <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" {{ '' if email_enabled else 'required' }}>
+  <label class="inline"><input type="checkbox" name="is_admin" value="1"> Administrador de la plataforma (ve y gestiona todos los usuarios)</label>
+  <p class="row"><button class="btn" type="submit">Crear usuario</button></p>
+</form>
+{% endblock %}
