@@ -126,6 +126,13 @@ async def test_composio_connection_without_key_fails_cleanly(ihub, api):
 
 
 async def test_composio_key_check(ihub, api):
-    ihub.apps.save("composio", "", "", {"api_key": "ck_bad"})
+    ihub.apps.save("composio", "", "", {"api_key": "ak_bad"})
     api.add("GET", f"{API}/auth_configs", {"error": "unauthorized"}, status=401)
     assert (await ihub.oauth.run_check("composio"))["status"] == "fail"
+
+
+async def test_composio_consumer_key_is_explained(ihub, api):
+    ihub.apps.save("composio", "", "", {"api_key": "ck_consumer"})
+    res = await ihub.oauth.run_check("composio")
+    assert res["status"] == "fail"
+    assert "ak_" in str(res) and not [c for c in api.calls if c.url.host == "backend.composio.dev"]
