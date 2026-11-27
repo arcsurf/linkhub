@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from ..crypto import (TENANT_PREFIX, Cipher, hash_api_key, hash_password, hash_token, new_data_key, new_token,
                       verify_password)
 from .tables import (api_keys, connections, executions, integration_events, login_attempts, oauth_states,
-                     password_resets, provider_apps, tenants, users)
+                     password_resets, provider_apps, tenants, users, app_settings)
 
 STATE_TTL_SECONDS = 600
 RESET_TTL_SECONDS = 1800
@@ -296,6 +296,21 @@ class Repository:
                                                       api_keys.c.revoked_at.is_(None)))
                           .values(revoked_at=time.time()))
             return r.rowcount > 0
+
+    # ------------------------------------------------------------------ configuración clave/valor (no secreta)
+    def get_setting(self, tenant_id: str, key: str) -> str | None:
+        with self.engine.connect() as c:
+            row = c.execute(select(app_settings.c.value).where(and_(app_settings.c.tenant_id == tenant_id,
+                                                                    app_settings.c.key == key))).first()
+        return row[0] if row else None
+
+    def set_setting(self, tenant_id: str, key: str, value: str | None) -> None:
+        where = and_(app_settings.c.tenant_id == tenant_id, app_settings.c.key == key)
+        with self.engine.begin() as c:
+            if value is None:
+                c.execute(delete(app_settings).where(where))
+            elif c.execute(update(app_settings).where(where).values(value=value, updated_at=time.time())).rowcount == 0:
+                c.execute(insert(app_settings).values(tenant_id=tenant_id, key=key, value=value, updated_at=time.time()))
 
     # ------------------------------------------------------------------ apps OAuth por proveedor
     def set_provider_app(self, tenant_id: str, provider: str, client_id: str, client_secret: str,

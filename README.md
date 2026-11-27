@@ -123,6 +123,28 @@ tienen prioridad y el panel las muestra como "Definida en el servidor".
 La redirect URI (`<LINKHUB_BASE_URL>/oauth/callback/<proveedor>`) solo tiene que ser accesible **desde el navegador**,
 no desde internet. Meta exige HTTPS: para eso está Caddy con su CA interna.
 
+## Composio (opcional): conectar sin registrar apps y cientos de apps más
+
+[Composio](https://composio.dev) tiene apps OAuth ya aprobadas por Google, Microsoft, LinkedIn, Slack, Notion y cientos
+de servicios más (es lo que usa ClawLink). Con su API key, LinkHub puede usarlo de dos formas:
+
+1. **Modo de conexión por proveedor.** En **Configuración → Google** (o Microsoft, LinkedIn, Slack, Notion, Dropbox,
+   GitHub, GitLab, Pinterest) elegís "Composio" en vez de "Mi propia app". Las cuentas se conectan con la app de
+   Composio, sin registrar nada, y las acciones de LinkHub se ejecutan a través del proxy de Composio, que agrega la
+   autenticación. Forms, Contactos, Threads, X, Facebook, Instagram, Reddit, Discord, Trello, Telegram y Giphy
+   siguen necesitando su propia configuración.
+2. **Más apps.** La pantalla **Más apps** muestra el catálogo de Composio que LinkHub no tiene nativo (HubSpot,
+   Jira, Asana, Salesforce…). Cada una se conecta iniciando sesión (o se usa directo si no requiere login) y sus
+   herramientas aparecen como acciones de `cx_<app>`. Hermes las encuentra con `linkhub_search`. Por ahora no se
+   incluyen las apps de Composio que piden API key.
+
+**Contras a tener en cuenta:** con Composio los tokens quedan en **sus** servidores (LinkHub guarda solo el id de la
+cuenta conectada), rigen sus límites y precios, y las apps gestionadas comparten cuota con otros clientes de Composio.
+Las integraciones nativas con tu propia app siguen funcionando igual; podés mezclar ambos modos.
+
+Configuración: **Configuración → Composio** (API key del proyecto) o `LINKHUB_COMPOSIO_API_KEY`. Solo los
+administradores pueden cambiar Configuración.
+
 ## Datos públicos
 
 Conectores que consultan información pública: **no se conectan ni se configuran**. Hermes los usa directo con

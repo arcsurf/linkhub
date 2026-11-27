@@ -12,6 +12,7 @@ INTEGRATION = Integration(
     color="#0364B8",
     auth_type="oauth2",
     provider="microsoft",
+    composio_toolkit="one_drive",
     scopes=["Files.ReadWrite"],
     describe_account=describe_account,
     keywords=["archivos", "drive", "nube", "onedrive"],

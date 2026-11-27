@@ -21,6 +21,7 @@ INTEGRATION = Integration(
     color="#EA4335",
     auth_type="oauth2",
     provider="google",
+    composio_toolkit="gmail",
     scopes=["https://www.googleapis.com/auth/gmail.modify"],
     describe_account=describe_account,
     keywords=["email", "correo", "mail", "inbox"],

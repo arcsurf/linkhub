@@ -5,7 +5,7 @@ from . import actions as a
 
 INTEGRATION = Integration(
     id="slack", name="Slack", description="Leer canales, buscar y enviar mensajes como vos",
-    category="productivity", color="#4A154B", auth_type="oauth2", provider="slack",
+    category="productivity", color="#4A154B", auth_type="oauth2", provider="slack", composio_toolkit="slack",
     scopes=["channels:read", "groups:read", "channels:history", "groups:history", "chat:write", "search:read",
             "users:read"],
     describe_account=a.describe_account, keywords=["chat", "mensaje", "canal", "equipo", "slack"],

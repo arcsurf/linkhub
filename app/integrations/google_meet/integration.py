@@ -6,7 +6,7 @@ from . import actions as a
 
 INTEGRATION = Integration(
     id="google_meet", name="Google Meet", description="Crear salas de reunión y ver tus reuniones pasadas",
-    category="google", color="#00897B", auth_type="oauth2", provider="google",
+    category="google", color="#00897B", auth_type="oauth2", provider="google", composio_toolkit="googlemeet",
     scopes=["https://www.googleapis.com/auth/meetings.space.created",
             "https://www.googleapis.com/auth/meetings.space.readonly"],
     describe_account=describe_account, keywords=["reunión", "videollamada", "meet", "link"],

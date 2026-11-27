@@ -14,6 +14,7 @@ INTEGRATION = Integration(
     color="#0078D4",
     auth_type="oauth2",
     provider="microsoft",
+    composio_toolkit="outlook",
     scopes=["Mail.ReadWrite", "Mail.Send", "Calendars.ReadWrite"],
     describe_account=describe_account,
     keywords=["email", "correo", "hotmail", "calendario", "office", "365"],

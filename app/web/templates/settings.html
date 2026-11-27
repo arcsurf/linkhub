@@ -3,8 +3,24 @@
 {% block topbar %}<span class="title">Configuración</span>{% endblock %}
 {% block content %}
 <h1>Apps OAuth</h1>
-<p class="muted">LinkHub se conecta con <strong>tus propias</strong> apps OAuth. Cada proveedor se configura una sola vez y sirve
-  para todas sus apps; después, conectar una cuenta es solo iniciar sesión.</p>
+<p class="muted">Cada proveedor se configura una sola vez y sirve para todas sus apps; después, conectar una cuenta es solo
+  iniciar sesión. Podés usar <strong>tu propia app</strong> (los tokens quedan en LinkHub) o, donde esté disponible,
+  <strong>Composio</strong> (sin registrar nada; los tokens quedan en Composio).</p>
+{% if not user or not user.is_admin %}<div class="flash error">Solo un administrador puede cambiar la configuración.</div>{% endif %}
+
+<div class="panel">
+  <div class="row between">
+    <div>
+      <h3>Composio <span class="muted small">(opcional)</span></h3>
+      <p class="muted small">Conectar Google, Microsoft, LinkedIn, Slack, Notion y más con las apps ya aprobadas de Composio.</p>
+    </div>
+    <div class="row">
+      {% if composio_enabled %}<span class="badge ok">{{ 'Servidor' if composio_source == 'env' else 'Configurada' }}</span>
+      {% else %}<span class="badge">Sin configurar</span>{% endif %}
+      <a class="btn {{ 'secondary' if composio_enabled else '' }} sm" href="/settings/providers/composio">{{ 'Editar' if composio_enabled else 'Configurar' }}</a>
+    </div>
+  </div>
+</div>
 
 <div class="panel flush">
   <div class="table-scroll"><table>
@@ -13,7 +29,8 @@
     <tr>
       <td><strong>{{ x.p.name }}</strong></td>
       <td><div class="chips">{% for i in x.integrations %}<a class="chip" href="/integrations/{{ i.id }}"><img src="/icons/{{ i.id }}.svg" alt="">{{ i.name }}</a>{% endfor %}</div></td>
-      <td>{% if x.source == 'env' %}<span class="badge ok">Servidor</span>
+      <td>{% if x.composio and composio_enabled %}<span class="badge accent">Composio</span>
+          {% elif x.source == 'env' %}<span class="badge ok">Servidor</span>
           {% elif x.source == 'panel' %}<span class="badge ok">Configurada</span>
           {% else %}<span class="badge">Sin configurar</span>{% endif %}</td>
       <td class="actions"><a class="btn {{ 'secondary' if x.source else '' }} sm" href="/settings/providers/{{ x.p.id }}">{{ 'Editar' if x.source else 'Configurar' }}</a></td>

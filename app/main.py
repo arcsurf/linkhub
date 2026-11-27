@@ -23,6 +23,7 @@ from .core.logging import setup_logging
 from .mcp.server import build_mcp
 from .web.deps import Forbidden, LoginRequired
 from .web.routes import auth, connections, install, logs, public, settings as settings_routes, users
+from .web.routes import composio as composio_routes
 from .web.security import SecurityHeadersMiddleware, TenantMiddleware
 
 log = logging.getLogger("linkhub")
@@ -42,6 +43,11 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
             purged = hub.repo.purge_executions(time.time() - settings.execution_retention_days * 86400)
             if purged:
                 log.info("Historial: %d ejecuciones viejas borradas", purged)
+        if hub.composio.enabled():
+            try:
+                await hub.composio_catalog.refresh()
+            except Exception as exc:  # noqa: BLE001 - el catálogo de Composio es opcional; no frena el arranque
+                log.warning("No se pudo cargar el catálogo de Composio: %s", exc)
         async with mcp.session_manager.run():
             log.info("LinkHub %s listo en %s (MCP en %s/mcp)", __version__, settings.base_url, settings.base_url)
             yield
@@ -81,7 +87,7 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
         return {"status": "ready"}
 
     app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "web" / "static")), name="static")
-    for module in (auth, connections, public, settings_routes, logs, install, users):
+    for module in (auth, connections, public, settings_routes, logs, install, users, composio_routes):
         app.include_router(module.router)
 
     # El servidor MCP va al final: atiende /mcp.

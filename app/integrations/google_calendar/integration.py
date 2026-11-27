@@ -14,6 +14,7 @@ INTEGRATION = Integration(
     color="#4285F4",
     auth_type="oauth2",
     provider="google",
+    composio_toolkit="googlecalendar",
     scopes=["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.readonly"],
     describe_account=describe_account,
     keywords=["agenda", "eventos", "reunión", "calendario", "meet"],

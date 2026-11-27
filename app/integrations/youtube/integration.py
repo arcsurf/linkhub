@@ -11,6 +11,7 @@ INTEGRATION = Integration(
     color="#FF0000",
     auth_type="oauth2",
     provider="google",
+    composio_toolkit="youtube",
     scopes=["https://www.googleapis.com/auth/youtube", "https://www.googleapis.com/auth/youtube.force-ssl"],
     describe_account=a.describe_account,
     keywords=["video", "canal", "youtube", "transcripción", "subtítulos", "transcript"],

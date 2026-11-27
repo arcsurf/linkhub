@@ -7,7 +7,7 @@ from . import actions as a
 INTEGRATION = Integration(
     id="google_search_console", name="Google Search Console",
     description="Clics, impresiones y posición de tus sitios en Google",
-    category="google", color="#458CF5", auth_type="oauth2", provider="google",
+    category="google", color="#458CF5", auth_type="oauth2", provider="google", composio_toolkit="google_search_console",
     scopes=["https://www.googleapis.com/auth/webmasters.readonly"], describe_account=describe_account,
     keywords=["seo", "búsquedas", "google", "sitio web", "posicionamiento"],
     setup_notes="Habilitá la Google Search Console API.",

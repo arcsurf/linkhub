@@ -11,6 +11,7 @@ INTEGRATION = Integration(
     color="#BD081C",
     auth_type="oauth2",
     provider="pinterest",
+    composio_toolkit="pinterest",
     scopes=["boards:read", "pins:read", "pins:write"],
     describe_account=a.describe_account,
     keywords=["pin", "tablero", "imagen"],

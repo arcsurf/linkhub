@@ -12,6 +12,7 @@ PROVIDER = Provider(
     scope_separator=",",
     base_scopes=["user_accounts:read"],
     test_scopes=['user_accounts:read'],
+    composio_domains=['api.pinterest.com'],
     setup_steps=[
         "En developers.pinterest.com/apps conectá tu cuenta y creá una app (requiere una cuenta business).",
         "Pedí acceso a la API: al principio la app queda con 'Trial access' (solo pines en sandbox o propios).",

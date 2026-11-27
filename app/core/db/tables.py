@@ -114,6 +114,14 @@ integration_events = Table(
     Column("at", Float, nullable=False),
 )
 
+app_settings = Table(
+    "app_settings", metadata,
+    Column("tenant_id", String(64), primary_key=True),
+    Column("key", String(200), primary_key=True),
+    Column("value", Text, nullable=False),
+    Column("updated_at", Float, nullable=False),
+)
+
 login_attempts = Table(
     "login_attempts", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),

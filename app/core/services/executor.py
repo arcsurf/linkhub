@@ -23,10 +23,15 @@ MAX_INLINE_RESULT_CHARS = 20_000
 class Executor:
     def __init__(self, repo: Repository, catalog: CatalogService, connections: ConnectionService):
         self.repo, self.catalog, self.connections = repo, catalog, connections
+        self.composio_catalog: Any = None  # ComposioCatalog (lo asigna Hub)
 
     async def execute(self, integration_id: str, action_id: str, payload: dict[str, Any] | None,
                       connection_id: int | str | None = None, idempotency_key: str | None = None,
                       confirm: bool = False) -> dict[str, Any]:
+        if self.composio_catalog is not None and self.composio_catalog.is_dynamic(integration_id):
+            if self.catalog.registry.get(integration_id) is None:
+                await self.composio_catalog.refresh(force=True)
+            await self.composio_catalog.ensure_actions(self.catalog.integration(integration_id))
         integ = self.catalog.integration(integration_id)
         action = integ.actions.get(action_id)
         if not action:
@@ -67,14 +72,18 @@ class Executor:
             creds = await self.connections.fresh_credentials(integ, conn)
         conn_id = conn["id"] if conn else None
 
+        client = self.connections.http_for(integ, creds)  # antes de registrar: puede faltar la config de Composio
         exec_id = self.repo.start_execution(tenant, integ.id, action.id, conn_id, payload, idem)
         started = time.time()
-        ctx = ActionContext(self.connections.http, creds,
+        ctx = ActionContext(client, creds,
                             (lambda c: self.repo.update_credentials(tenant, conn_id, c)) if conn else (lambda c: None),
                             app=dict(app_cfg or {}))
         log_extra = {"integration": integ.id, "action": action.id, "execution_id": exec_id}
         try:
             output = await action.handler(ctx, payload)
+        except HubError as exc:
+            self.repo.finish_execution(exec_id, "failed", error=exc.message)
+            raise
         except AuthExpired as exc:
             if conn:
                 self.repo.set_health(tenant, conn_id, "needs_reauth", str(exc))
@@ -92,6 +101,9 @@ class Executor:
             log.warning("Ejecución fallida: error de red", extra=log_extra)
             raise HubError("network_error", f"Error de red hablando con {integ.name}: {exc}",
                            execution_id=exec_id, retryable=True) from exc
+        finally:
+            if client is not self.connections.http:
+                await client.aclose()
         self.repo.finish_execution(exec_id, "succeeded", output=output)
         log.info("Ejecución OK", extra=log_extra)
         if conn and conn["status"] != "healthy":

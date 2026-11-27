@@ -24,6 +24,16 @@ class ConnectionService:
                  apps: ProviderApps):
         self.settings, self.registry, self.repo, self.http = settings, registry, repo, http
         self.apps = apps
+        self.composio: Any = None  # ComposioService (lo asigna Hub)
+
+    def http_for(self, integ: Integration, creds: dict[str, Any]) -> httpx.AsyncClient:
+        """Cliente HTTP para una conexión: el normal, o uno que pasa por el proxy de Composio."""
+        if creds.get("via") == "composio":
+            if self.composio is None or not self.composio.enabled():
+                raise HubError("needs_app_credentials", f"{integ.name} está conectada por Composio pero falta su "
+                                                        "API key (Configuración → Composio)")
+            return self.composio.client_for(integ, creds)
+        return self.http
 
     def connect_url(self, integ: Integration) -> str:
         return f"{self.settings.base_url}/connect/{integ.id}"
@@ -43,7 +53,8 @@ class ConnectionService:
         if integ.describe_account:
             holder = {"creds": creds}
             app_cfg = self.apps.fields(integ.provider) if integ.provider else None
-            ctx = ActionContext(self.http, creds, lambda c: holder.update(creds=c), app=dict(app_cfg or {}))
+            client = self.http_for(integ, creds)
+            ctx = ActionContext(client, creds, lambda c: holder.update(creds=c), app=dict(app_cfg or {}))
             try:
                 label = await integ.describe_account(ctx)
             except ActionError as exc:
@@ -51,6 +62,9 @@ class ConnectionService:
                                details=exc.details) from exc
             except httpx.HTTPError as exc:
                 raise HubError("network_error", f"No se pudo contactar a {integ.name}: {exc}") from exc
+            finally:
+                if client is not self.http:
+                    await client.aclose()
             creds = holder["creds"]
         conn_id = self.repo.add_connection(current_tenant(), integ.id, creds, label)
         log.info("Nueva conexión", extra={"integration": integ.id, "connection_id": conn_id})

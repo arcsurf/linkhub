@@ -312,3 +312,5 @@ details.inline-form > summary { list-style: none; cursor: pointer; }
 details.inline-form > summary::-webkit-details-marker { display: none; }
 details.inline-form[open] form { margin-top: 6px; }
 .flash.warn { color: var(--warn); background: var(--warn-soft); }
+label.choice { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 10px 0; cursor: pointer; }
+label.choice input { margin-top: 4px; }

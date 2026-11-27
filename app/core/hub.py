@@ -21,6 +21,8 @@ from .errors import HubError
 from .mailer import Mailer
 from .registry import Registry, load_registry
 from .services.catalog import CatalogService
+from .services.composio import ComposioService
+from .services.composio_catalog import ComposioCatalog
 from .services.connections import ConnectionService
 from .services.executor import MAX_INLINE_RESULT_CHARS, Executor
 from .services.oauth import OAuthService
@@ -52,10 +54,15 @@ class Hub:
         self.registry = registry
         self.http = http or httpx.AsyncClient(timeout=httpx.Timeout(30.0), headers={"User-Agent": "LinkHub/2.0"})
         self.apps = ProviderApps(settings, repo, registry)
+        self.composio = ComposioService(repo, self.apps, registry, self.http)
+        self.composio_catalog = ComposioCatalog(self.composio, registry)
         self.catalog = CatalogService(settings, registry, repo, self.apps)
+        self.catalog.composio = self.composio
         self.connections = ConnectionService(settings, registry, repo, self.http, self.apps)
+        self.connections.composio = self.composio
         self.oauth = OAuthService(settings, registry, repo, self.http, self.connections, self.apps)
         self.executor = Executor(repo, self.catalog, self.connections)
+        self.executor.composio_catalog = self.composio_catalog
         self.mailer: Mailer = Mailer(settings)
 
     # ------------------------------------------------------------------ catálogo
@@ -79,6 +86,27 @@ class Hub:
 
     def search(self, query: str) -> dict[str, Any]:
         return self.catalog.search(query)
+
+    # ------------------------------------------------------------------ catálogo de Composio (dinámico)
+    async def resolve(self, integration_id: str) -> Integration:
+        """Como _integration, pero carga el catálogo de Composio y las acciones si hace falta."""
+        if self.composio_catalog.is_dynamic(integration_id) and self.composio.enabled():
+            if self.registry.get(integration_id) is None:
+                await self.composio_catalog.refresh(force=True)
+        integ = self._integration(integration_id)
+        return await self.composio_catalog.ensure_actions(integ)
+
+    async def list_actions_async(self, integration_id: str) -> dict[str, Any]:
+        await self.resolve(integration_id)
+        return self.list_actions(integration_id)
+
+    async def get_action_async(self, integration_id: str, action_id: str) -> dict[str, Any]:
+        await self.resolve(integration_id)
+        return self.get_action(integration_id, action_id)
+
+    async def get_integration_info_async(self, integration_id: str) -> dict[str, Any]:
+        await self.resolve(integration_id)
+        return self.get_integration_info(integration_id)
 
     # ------------------------------------------------------------------ conexión
     def callback_url(self, provider_id: str) -> str:

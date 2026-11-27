@@ -14,6 +14,7 @@ INTEGRATION = Integration(
     color="#4285F4",
     auth_type="oauth2",
     provider="google",
+    composio_toolkit="googledocs",
     scopes=["https://www.googleapis.com/auth/documents"],
     describe_account=describe_account,
     keywords=["documento", "texto", "docs", "escribir"],

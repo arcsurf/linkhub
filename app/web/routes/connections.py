@@ -21,7 +21,9 @@ async def connections_page(request: Request):
     sections = h.catalog.sections()
     connected = sum(1 for s in sections for c in s["items"] if c["count"])
     public = [i for i in h.catalog.public_items() if i["available"]]
+    composio_more = sum(1 for t in h.composio_catalog.toolkits() if h.composio_catalog.available(t))
     return render(request, "connections.html", active="connections", sections=sections, connected=connected,
+                  composio_more=composio_more,
                   total=sum(1 for i in h.registry.integrations.values() if i.auth_type != "none"), public=public)
 
 
@@ -29,15 +31,17 @@ async def connections_page(request: Request):
 async def integration_page(request: Request, integration_id: str):
     require_login(request)
     h = hub(request)
-    integ = h.registry.get(integration_id)
-    if not integ:
+    try:
+        integ = await h.resolve(integration_id)  # carga apps y acciones del catálogo de Composio si hace falta
+    except HubError:
         return Response("No existe esa integración", status_code=404)
     prov = h.registry.provider_for(integ)
     tenant = current_tenant()
     return render(
         request, "integration.html", active="connections", integ=integ, provider=prov,
         state=h.connection_state(integ), connections=h.repo.list_connections(tenant, integ.id),
-        provider_ready=bool(prov and prov.id in h.apps.configured()),
+        provider_ready=bool((prov and prov.id in h.apps.configured()) or h.composio.uses_composio(integ)),
+        via_composio=h.composio.uses_composio(integ),
         scopes=h.registry.scopes_for(integ) if prov else [],
         executions=h.repo.recent_executions(tenant, 10, integration=integ.id),
     )
@@ -48,8 +52,9 @@ async def connect(request: Request, integration_id: str, next: str = ""):
     """Manda al usuario directo a iniciar sesión en el proveedor (Google, Microsoft, LinkedIn…)."""
     require_login(request)
     h = hub(request)
-    integ = h.registry.get(integration_id)
-    if not integ:
+    try:
+        integ = await h.resolve(integration_id)
+    except HubError:
         return Response("No existe esa integración", status_code=404)
     if next.startswith("/") and not next.startswith("//"):
         request.session["after_connect"] = next
@@ -60,6 +65,12 @@ async def connect(request: Request, integration_id: str, next: str = ""):
             return RedirectResponse(f"/integrations/{integ.id}", status_code=303)
         request.session["after_provider"] = f"/integrations/{integ.id}"
         return RedirectResponse(f"/settings/providers/{integ.provider}", status_code=303)
+    if h.composio.uses_composio(integ):
+        try:
+            return RedirectResponse(await h.oauth.start_composio(integ), status_code=303)
+        except HubError as exc:
+            flash(request, "error", f"{exc.message} {exc.details.get('body', '')}".strip())
+            return RedirectResponse(f"/integrations/{integ.id}", status_code=303)
     try:
         return RedirectResponse(h.oauth_start_url(integration_id), status_code=303)
     except HubError as exc:
@@ -123,6 +134,22 @@ async def oauth_callback(request: Request, provider_id: str, code: str = "", sta
     return RedirectResponse(back, status_code=303)
 
 
+@router.get("/oauth/composio/callback")
+async def composio_callback(request: Request, state: str = "", status: str = "", connected_account_id: str = ""):
+    require_login(request)
+    h = hub(request)
+    try:
+        if h.composio.enabled():
+            await h.composio_catalog.refresh()  # por si el servidor se reinició durante la conexión
+        res = await h.oauth.composio_callback(state, status, connected_account_id)
+    except HubError as exc:
+        flash(request, "error", f"{exc.message} {exc.details.get('body', '')}".strip())
+        return RedirectResponse("/", status_code=303)
+    flash(request, "ok", f"Conectado por Composio: {res['account_label'] or 'cuenta #' + str(res['connection_id'])}")
+    back = request.session.pop("after_connect", None) or f"/integrations/{res['integration_id']}"
+    return RedirectResponse(back, status_code=303)
+
+
 @router.post("/oauth/fragment/{provider_id}")
 async def oauth_fragment(request: Request, provider_id: str, state: str = Form(""), token: str = Form(""),
                          error: str = Form(""), csrf_token: str = Form("")):
@@ -158,7 +185,11 @@ async def oauth_fragment(request: Request, provider_id: str, state: str = Form("
 async def delete_connection(request: Request, connection_id: int, integration_id: str = Form(...),
                             csrf_token: str = Form("")):
     require_csrf(request, csrf_token)
-    if hub(request).repo.delete_connection(current_tenant(), connection_id):
+    h = hub(request)
+    conn = h.repo.get_connection(current_tenant(), integration_id, connection_id)
+    if conn and conn["credentials"].get("via") == "composio" and h.composio.enabled():
+        await h.composio.delete_account(conn["credentials"]["connected_account_id"])
+    if h.repo.delete_connection(current_tenant(), connection_id):
         flash(request, "ok", "Conexión eliminada y credenciales borradas")
     return RedirectResponse(f"/integrations/{integration_id}", status_code=303)
 
@@ -186,10 +217,48 @@ async def icon(request: Request, app_id: str):
     headers = {"Cache-Control": "public, max-age=86400"}
     if path:
         return FileResponse(path, media_type="image/svg+xml", headers=headers)
+    if app_id.startswith("cx_"):
+        logo = await _composio_logo(request, app_id[3:])
+        if logo:
+            return Response(logo[0], media_type=logo[1], headers=headers)
     integ = h.registry.get(app_id)
+    if integ is None and app_id.startswith("cx_"):
+        t = h.composio_catalog.toolkit(app_id[3:])
+        integ_name = t["name"] if t else app_id[3:]
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" '
+               f'fill="#6D28D9"/><text x="16" y="21" font-family="system-ui,sans-serif" font-size="13" '
+               f'font-weight="700" fill="#fff" text-anchor="middle">{html.escape(_initials(integ_name))}</text></svg>')
+        return Response(svg, media_type="image/svg+xml", headers=headers)
     planned = next((p for p in h.registry.planned if p.id == app_id), None)
     name, color = (integ.name, integ.color) if integ else (planned.name, planned.color) if planned else ("?", "#64748b")
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" '
            f'fill="{html.escape(color)}"/><text x="16" y="21" font-family="system-ui,sans-serif" font-size="13" '
            f'font-weight="700" fill="#fff" text-anchor="middle">{html.escape(_initials(name))}</text></svg>')
     return Response(svg, media_type="image/svg+xml", headers=headers)
+
+
+_LOGOS: dict[str, tuple[bytes, str] | None] = {}
+
+
+async def _composio_logo(request: Request, slug: str) -> tuple[bytes, str] | None:
+    """Logo de una app de Composio, descargado una vez (con protección SSRF) y servido desde LinkHub."""
+    if slug in _LOGOS:
+        return _LOGOS[slug]
+    h = hub(request)
+    t = h.composio_catalog.toolkit(slug)
+    result = None
+    if t and str(t.get("logo") or "").startswith("https://"):
+        from ...sdk import ActionContext, ActionError
+        from ...sdk.public import fetch_public_url
+        try:
+            resp = await fetch_public_url(ActionContext(h.http, {}, lambda c: None), t["logo"], max_bytes=300_000,
+                                          accept="image/*")
+            ctype = resp.headers.get("content-type", "").split(";")[0]
+            if ctype.startswith("image/") and ctype != "image/svg+xml":  # SVG externo: no (puede traer scripts)
+                result = (resp.content, ctype)
+        except (ActionError, Exception):  # noqa: BLE001 - un logo que falla no rompe la página
+            result = None
+    if len(_LOGOS) > 2000:
+        _LOGOS.clear()
+    _LOGOS[slug] = result
+    return result

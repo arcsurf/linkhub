@@ -166,6 +166,49 @@ class OAuthService:
         return {"test": True, "provider_id": prov.id, "status": result["status"],
                 "detail": result["checks"][0]["detail"]}
 
+    # ------------------------------------------------------------------ Composio (apps OAuth gestionadas)
+    def composio_callback_url(self, state: str) -> str:
+        return f"{self.settings.base_url}/oauth/composio/callback?state={state}"
+
+    async def start_composio(self, integ: Integration) -> str:
+        """Link de conexión de Composio: el usuario inicia sesión con la app OAuth gestionada por Composio."""
+        composio = self.connections.composio
+        tenant = current_tenant()
+        state = self.repo.new_oauth_state(tenant, integ.id, None)
+        redirect, _account = await composio.start_link(integ, tenant, self.composio_callback_url(state))
+        return redirect
+
+    async def composio_callback(self, state: str, status: str, account_id: str) -> dict[str, Any]:
+        composio = self.connections.composio
+        saved = self.repo.pop_oauth_state(state) if state else None
+        if not saved:
+            raise HubError("invalid_state", "El enlace de conexión venció o ya se usó; empezá de nuevo")
+        integ = self.registry.get(saved["integration"])
+        if not integ or not integ.composio_toolkit:
+            raise HubError("invalid_state", "La conexión no corresponde a una app con Composio")
+        tenant = saved["tenant_id"]
+        with use_tenant(tenant):
+            try:
+                if status and status.lower() != "success":
+                    raise HubError("provider_error", f"Composio informó que la conexión falló ({status})")
+                if not account_id:
+                    raise HubError("invalid_state", "Composio no devolvió la cuenta conectada")
+                acc = await composio.get_account(account_id)
+                toolkit = str((acc.get("toolkit") or {}).get("slug") or "").lower()
+                owner = acc.get("user_id")
+                if toolkit != integ.composio_toolkit.lower() or (owner and owner != composio.user_id(tenant)):
+                    raise HubError("invalid_state", "La cuenta de Composio no corresponde a esta conexión")
+                if str(acc.get("status", "")).upper() != "ACTIVE":
+                    raise HubError("provider_error", f"La cuenta de Composio quedó en estado {acc.get('status')}")
+                creds = {"via": "composio", "connected_account_id": account_id, "access_token": "composio",
+                         "expires_at": None}
+                res = await self.connections.save_new_connection(integ, creds)
+            except HubError as exc:
+                self.record_event(integ.id, exc.code, exc.message, tenant_id=tenant)
+                raise
+        self.record_event(integ.id, "connected", f"Conectado por Composio: {res['account_label']}", tenant_id=tenant)
+        return {**res, "tenant_id": tenant}
+
     # ------------------------------------------------------------------ flujo con token en el fragmento (Trello)
     async def fragment_callback(self, provider_id: str, state: str, token: str) -> dict[str, Any]:
         saved = self.repo.pop_oauth_state(state) if state else None

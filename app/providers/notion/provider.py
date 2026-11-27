@@ -12,6 +12,7 @@ PROVIDER = Provider(
     token_format="json",
     extra_authorize_params={"owner": "user"},
     test_scopes=[],
+    composio_domains=['api.notion.com'],
     setup_steps=[
         "En notion.so/profile/integrations creá una integración nueva de tipo 'Pública'.",
         "Completá los datos que pide (sitio, política de privacidad: podés usar la URL de LinkHub).",

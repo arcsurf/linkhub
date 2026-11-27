@@ -5,7 +5,7 @@ from . import actions as a
 
 INTEGRATION = Integration(
     id="notion", name="Notion", description="Buscar, leer y escribir páginas y bases de datos de Notion",
-    category="productivity", color="#000000", auth_type="oauth2", provider="notion",
+    category="productivity", color="#000000", auth_type="oauth2", provider="notion", composio_toolkit="notion",
     describe_account=a.describe_account, keywords=["notas", "wiki", "documentos", "base de datos", "tareas"],
     setup_notes="Notion solo le da acceso a las páginas que elijas al conectar. Para sumar más, volvé a conectar.",
     actions=actions(

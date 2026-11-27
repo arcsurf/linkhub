@@ -6,7 +6,7 @@
 {% block content %}
 <div class="app-head">
   <div class="grow">
-    <h1>App OAuth de {{ p.name }}</h1>
+    <h1>{{ 'Composio' if p.id == 'composio' else 'App OAuth de ' ~ p.name }}</h1>
     <div class="muted">Se configura una vez y sirve para: {% for i in integrations %}<a href="/integrations/{{ i.id }}">{{ i.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</div>
   </div>
   {% if source == 'env' %}<span class="badge ok"><span class="dot"></span>Definida en el servidor</span>
@@ -14,8 +14,28 @@
   {% else %}<span class="badge"><span class="dot"></span>Sin configurar</span>{% endif %}
 </div>
 
+{% set can_edit = user and user.is_admin %}
+{% if not can_edit %}<div class="flash error">Solo un administrador puede cambiar esta configuración.</div>{% endif %}
 <div class="cols">
   <div>
+    {% if composio_supported %}
+    <div class="panel" id="mode">
+      <h3>Modo de conexión</h3>
+      <form method="post" action="/settings/providers/{{ p.id }}/mode" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <label class="choice"><input type="radio" name="mode" value="own" {{ 'checked' if mode != 'composio' }} {{ '' if can_edit else 'disabled' }}>
+          <span><strong>Mi propia app</strong><br><span class="muted small">La registrás una vez abajo. Los tokens quedan cifrados en LinkHub.</span></span></label>
+        <label class="choice"><input type="radio" name="mode" value="composio" {{ 'checked' if mode == 'composio' }} {{ '' if can_edit and composio_enabled else 'disabled' }}>
+          <span><strong>Composio</strong>{% if not composio_enabled %} <span class="muted small">(primero <a href="/settings/providers/composio">configurá Composio</a>)</span>{% endif %}<br>
+          <span class="muted small">Sin registrar nada: usa las apps aprobadas de Composio. Los tokens quedan en Composio.
+            Sirve para: {% for i in composio_apps %}{{ i.name }}{{ ', ' if not loop.last }}{% endfor %}.
+            {% if own_only_apps %}{% for i in own_only_apps %}{{ i.name }}{{ ', ' if not loop.last }}{% endfor %} siguen necesitando tu propia app.{% endif %}</span></span></label>
+        {% if can_edit %}<p><button class="btn secondary" type="submit">Guardar modo</button>
+          <span class="muted small">Afecta solo a las cuentas que conectes de ahora en adelante.</span></p>{% endif %}
+      </form>
+    </div>
+    {% endif %}
+
     {% if p.kind != 'app_key' %}
     <div class="panel">
       <h3>1. Redirect URI</h3>
@@ -26,7 +46,9 @@
 
     <div class="panel">
       <h3>{{ '1.' if p.kind == 'app_key' else '2.' }} Credenciales</h3>
-      {% if source == 'env' %}
+      {% if not can_edit %}
+      <p class="muted">{{ 'Configuradas.' if source else 'Sin configurar.' }}</p>
+      {% elif source == 'env' %}
       <p class="muted">Las define el servidor con variables de entorno, que tienen prioridad sobre el panel.
         {% if client_id %}{{ p.client_id_label }} en uso: <code>{{ client_id }}</code>{% endif %}</p>
       {% else %}
@@ -54,7 +76,7 @@
       {% endif %}
     </div>
 
-    {% if source %}
+    {% if source and can_edit %}
     <div class="panel" id="test">
       <h3>{{ '2.' if p.kind == 'app_key' else '3.' }} Probar</h3>
       <p class="muted small"><strong>Probar credenciales</strong> consulta a {{ p.name }} sin iniciar sesión.
@@ -79,7 +101,7 @@
     </div>
     {% endif %}
 
-    {% if source == 'panel' %}
+    {% if source == 'panel' and can_edit %}
     <form method="post" action="/settings/providers/{{ p.id }}/delete" data-confirm="¿Borrar las credenciales de la app de {{ p.name }}? Las cuentas conectadas no se borran.">
       <input type="hidden" name="csrf_token" value="{{ csrf }}">
       <button class="btn danger sm" type="submit">Borrar credenciales de la app</button>

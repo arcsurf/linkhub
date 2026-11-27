@@ -14,6 +14,7 @@ INTEGRATION = Integration(
     color="#2684FC",
     auth_type="oauth2",
     provider="google",
+    composio_toolkit="googletasks",
     scopes=["https://www.googleapis.com/auth/tasks"],
     describe_account=describe_account,
     keywords=["tareas", "todo", "pendientes"],

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ integ.name }} · LinkHub{% endblock %}
 {% block topbar %}
-{% if integ.auth_type == 'none' %}<a class="crumb" href="/public">Datos públicos</a>{% else %}<a class="crumb" href="/">Conexiones</a>{% endif %}<span class="sep">/</span><span class="title">{{ integ.name }}</span>
+{% if integ.id.startswith('cx_') %}<a class="crumb" href="/composio">Más apps</a>{% elif integ.auth_type == 'none' %}<a class="crumb" href="/public">Datos públicos</a>{% else %}<a class="crumb" href="/">Conexiones</a>{% endif %}<span class="sep">/</span><span class="title">{{ integ.name }}</span>
 {% endblock %}
 {% block content %}
 {% set st = state.state %}
@@ -48,15 +48,22 @@
       <div class="row between">
         <div>
           <h3>{{ 'Agregar otra cuenta' if state.connected else 'Conectar tu cuenta' }}</h3>
-          <p class="muted small">Te lleva a {{ provider.name }} para iniciar sesión y autorizar el acceso. LinkHub nunca ve tu contraseña.</p>
+          <p class="muted small">Te lleva a {{ provider.name if provider else integ.name }} para iniciar sesión y autorizar el acceso. LinkHub nunca ve tu contraseña.
+            {% if via_composio %}<br>Se conecta <strong>por Composio</strong>: el token queda guardado en Composio, no en LinkHub.{% endif %}</p>
         </div>
-        <a class="btn" href="/connect/{{ integ.id }}">Iniciar sesión con {{ provider.name }}</a>
+        <a class="btn" href="/connect/{{ integ.id }}">Iniciar sesión con {{ provider.name if provider else integ.name }}</a>
       </div>
+      {% else %}
+      {% if not provider %}
+      <h3>Activá Composio</h3>
+      <p class="muted">Esta app se conecta a través de Composio. Configurá su API key para usarla.</p>
+      <p><a class="btn" href="/settings/providers/composio">Configurar Composio</a></p>
       {% else %}
       <h3>Primero configurá la app de {{ provider.name }}</h3>
       <p class="muted">LinkHub usa <strong>tu propia</strong> app OAuth de {{ provider.name }}. Se configura una sola vez y sirve
         para todas las apps de {{ provider.name }}; después, conectar es solo iniciar sesión.</p>
       <p><a class="btn" href="/connect/{{ integ.id }}">Configurar {{ provider.name }}</a></p>
+      {% endif %}
       {% endif %}
     </div>
     {% endif %}

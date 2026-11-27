@@ -15,6 +15,7 @@ import logging
 import pkgutil
 import re
 from dataclasses import dataclass, field
+from typing import Any
 from pathlib import Path
 
 from .. import integrations as integrations_pkg
@@ -36,8 +37,14 @@ class Registry:
     planned: list[PlannedApp] = field(default_factory=list)
     icons: dict[str, Path] = field(default_factory=dict)
 
+    # Búsqueda de integraciones dinámicas (catálogo de Composio); la asigna ComposioCatalog.
+    fallback: Any = None
+
     def get(self, integration_id: str) -> Integration | None:
-        return self.integrations.get((integration_id or "").strip().lower())
+        integ = self.integrations.get((integration_id or "").strip().lower())
+        if integ is None and self.fallback is not None:
+            integ = self.fallback(integration_id)
+        return integ
 
     def provider_for(self, integ: Integration) -> Provider | None:
         return self.providers.get(integ.provider or "")

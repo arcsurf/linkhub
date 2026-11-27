@@ -7,7 +7,7 @@ _PROJECT = string("Id numérico o ruta del proyecto (grupo/proyecto)")
 
 INTEGRATION = Integration(
     id="gitlab", name="GitLab", description="Proyectos, issues y merge requests de GitLab",
-    category="developer", color="#FC6D26", auth_type="oauth2", provider="gitlab", scopes=["api"],
+    category="developer", color="#FC6D26", auth_type="oauth2", provider="gitlab", composio_toolkit="gitlab", scopes=["api"],
     describe_account=a.describe_account, keywords=["repo", "issue", "merge request", "código", "ci"],
     actions=actions(
         Action("get_me", "Tu usuario de GitLab.", "read", EMPTY, a.get_me),
