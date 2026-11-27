@@ -6,7 +6,7 @@ from . import actions as a
 
 INTEGRATION = Integration(
     id="sharepoint", name="SharePoint", description="Buscar sitios y leer documentos de SharePoint",
-    category="microsoft", color="#038387", auth_type="oauth2", provider="microsoft",
+    category="microsoft", color="#038387", auth_type="oauth2", provider="microsoft", composio_toolkit="share_point",
     scopes=["Sites.Read.All", "Files.Read.All"], describe_account=describe_account,
     keywords=["sharepoint", "documentos", "intranet", "sitio"],
     setup_notes="Solo cuentas de trabajo o escuela. Sites.Read.All puede requerir el consentimiento de un "

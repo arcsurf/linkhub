@@ -169,6 +169,8 @@ class Provider:
     redirect_param: str = "redirect_uri"
     # Verificación propia para "Probar credenciales": (http, campos) -> (status, detalle).
     verify: VerifyFn | None = None
+    # Dominios de la API del proveedor: con Composio, los pedidos a estos dominios van por su proxy.
+    composio_domains: list[str] = field(default_factory=list)
     setup_steps: list[str] = field(default_factory=list)
     scope_separator: str = " "
     scope_param: str = "scope"                              # Slack usa "user_scope" para tokens de usuario
@@ -258,6 +260,8 @@ class Integration:
     refresh: RefreshFn | None = None
     refresh_before_seconds: int | None = None
     keywords: list[str] = field(default_factory=list)
+    # Toolkit de Composio con auth gestionada (p. ej. "gmail"): permite conectar sin registrar una app propia.
+    composio_toolkit: str | None = None
 
     def summary(self) -> dict[str, Any]:
         return {

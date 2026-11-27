@@ -16,6 +16,7 @@ INTEGRATION = Integration(
     color="#34A853",
     auth_type="oauth2",
     provider="google",
+    composio_toolkit="googlesheets",
     scopes=["https://www.googleapis.com/auth/spreadsheets"],
     describe_account=describe_account,
     keywords=["planilla", "spreadsheet", "excel", "tabla"],

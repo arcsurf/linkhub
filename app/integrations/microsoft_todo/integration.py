@@ -14,6 +14,7 @@ INTEGRATION = Integration(
     color="#2564CF",
     auth_type="oauth2",
     provider="microsoft",
+    composio_toolkit="microsoft_todo",
     scopes=["Tasks.ReadWrite"],
     describe_account=describe_account,
     keywords=["tareas", "todo", "pendientes"],

@@ -10,6 +10,7 @@ PROVIDER = Provider(
     developer_portal="https://www.linkedin.com/developers/apps",
     token_probe_reliable=False,  # responde igual con credenciales verdaderas y falsas
     test_scopes=['openid', 'profile'],
+    composio_domains=['api.linkedin.com'],
     setup_steps=[
         "En LinkedIn Developers creá una app (pide asociarla a una LinkedIn Page).",
         "Products: agregá 'Sign In with LinkedIn using OpenID Connect' y 'Share on LinkedIn'.",

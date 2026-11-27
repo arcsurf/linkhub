@@ -11,6 +11,7 @@ INTEGRATION = Integration(
     color="#0A66C2",
     auth_type="oauth2",
     provider="linkedin",
+    composio_toolkit="linkedin",
     scopes=["openid", "profile", "email", "w_member_social"],
     describe_account=a.describe_account,
     keywords=["post", "publicar", "red profesional"],

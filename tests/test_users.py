@@ -238,3 +238,28 @@ def test_smtp_mailer_uses_starttls_and_login(settings, monkeypatch):
     anyio.run(m.send, "ana@example.com", "Hola", "cuerpo")
     assert calls == [("connect", "smtp.example.com", 587), ("starttls",), ("login", "bot@example.com", "app-pass"),
                      ("send", "ana@example.com", "Hola", "LinkHub <bot@example.com>"), ("quit",)]
+
+
+def test_only_admins_change_platform_settings(env):
+    hub, app = env
+    with TestClient(app, base_url=BASE) as admin:
+        client = TestClient(app, base_url=BASE)
+        login(admin, "admin", "admin-pass")
+        post(admin, "/users", {"tenant_mode": "new", "organization": "Acme", "username": "acme",
+                               "email": "ops@acme.test", "password": "clave-de-acme-1"}, "/users")
+        login(client, "acme", "clave-de-acme-1")
+        page = client.get("/settings/providers/google")
+        assert page.status_code == 200 and "Solo un administrador" in page.text
+        assert 'name="client_secret"' not in page.text
+        token = _csrf(page.text)
+        for url, data in [("/settings/providers/google", {"client_id": "evil", "client_secret": "x"}),
+                          ("/settings/providers/google/mode", {"mode": "composio"}),
+                          ("/settings/providers/composio", {"f_api_key": "evil"}),
+                          ("/settings/providers/google/test", {}),
+                          ("/settings/providers/google/delete", {})]:
+            assert client.post(url, data={**data, "csrf_token": token}).status_code == 403, url
+        assert hub.apps.get("google") is None and hub.apps.fields("composio") is None
+        # el admin sí puede
+        r = post(admin, "/settings/providers/google", {"client_id": "gid", "client_secret": "gs"},
+                 "/settings/providers/google")
+        assert r.status_code == 200 and hub.apps.get("google") == ("gid", "gs")

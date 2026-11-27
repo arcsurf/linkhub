@@ -12,6 +12,7 @@ INTEGRATION = Integration(
     color="#4285F4",
     auth_type="oauth2",
     provider="google",
+    composio_toolkit="googledrive",
     scopes=["https://www.googleapis.com/auth/drive"],
     describe_account=describe_account,
     keywords=["archivos", "drive", "carpeta", "documentos"],

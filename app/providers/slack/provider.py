@@ -39,6 +39,7 @@ PROVIDER = Provider(
     finalize=_finalize,
     refresh=_refresh,
     test_scopes=["users:read"],
+    composio_domains=['slack.com'],
     setup_steps=[
         "En api.slack.com/apps tocá 'Create New App' → 'From scratch' y elegí tu workspace.",
         "OAuth & Permissions → Redirect URLs: agregá la redirect URI de abajo (Slack exige HTTPS).",

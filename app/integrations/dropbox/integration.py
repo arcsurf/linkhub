@@ -5,7 +5,7 @@ from . import actions as a
 
 INTEGRATION = Integration(
     id="dropbox", name="Dropbox", description="Buscar, leer, subir y compartir archivos de Dropbox",
-    category="productivity", color="#0061FF", auth_type="oauth2", provider="dropbox",
+    category="productivity", color="#0061FF", auth_type="oauth2", provider="dropbox", composio_toolkit="dropbox",
     scopes=["files.metadata.read", "files.content.read", "files.content.write", "sharing.write", "sharing.read"],
     describe_account=a.describe_account, keywords=["archivos", "nube", "dropbox", "compartir"],
     setup_notes="En la app de Dropbox marcá los permisos account_info.read, files.metadata.read, files.content.read, "

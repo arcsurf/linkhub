@@ -17,6 +17,7 @@ from .provider_apps import ProviderApps
 class CatalogService:
     def __init__(self, settings: Settings, registry: Registry, repo: Repository, apps: ProviderApps):
         self.settings, self.registry, self.repo, self.apps = settings, registry, repo, apps
+        self.composio: Any = None  # ComposioService (lo asigna Hub)
 
     def integration(self, integration_id: str) -> Integration:
         integ = self.registry.get(integration_id)
@@ -28,6 +29,8 @@ class CatalogService:
     def app_ready(self, integ: Integration, configured: set[str] | None = None) -> bool:
         """¿La plataforma tiene la app OAuth de este proveedor? (si no, no se puede conectar)."""
         if integ.auth_type not in ("oauth2", "app"):
+            return True
+        if self.composio is not None and self.composio.uses_composio(integ):
             return True
         return integ.provider in (configured if configured is not None else self.apps.configured())
 
@@ -94,7 +97,18 @@ class CatalogService:
                      else ("not_connected" if self.app_ready(integ, apps) else "needs_app_credentials"))
             items.append({**integ.summary(), "connected": bool(conn) or public or app_ok, "connection_state": state,
                           "account_label": conn["label"] if conn else None})
-        return {"items": items, "total": len(items)}
+        # Apps del catálogo de Composio que ya tienen una cuenta conectada.
+        for iid, conn in summary.items():
+            if iid.startswith("cx_") and iid not in self.registry.integrations:
+                integ = self.registry.get(iid)
+                if integ:
+                    items.append({**integ.summary(), "connected": True, "connection_state": conn["status"],
+                                  "account_label": conn["label"], "via": "composio"})
+        out: dict[str, Any] = {"items": items, "total": len(items)}
+        if self.composio is not None and self.composio.enabled():
+            out["composio_catalog"] = ("Hay más apps disponibles vía Composio: buscalas con linkhub_search "
+                                       "(devuelve integration_id cx_<app>) y usá linkhub_list_actions con ese id.")
+        return out
 
     def get_integration_info(self, integration_id: str) -> dict[str, Any]:
         integ = self.integration(integration_id)
@@ -130,6 +144,17 @@ class CatalogService:
                 if score:
                     hits.append((score, {"kind": "action", "integration_id": integ.id, **a.summary(),
                                          "connected": integ.id in connected or integ.auth_type == "none"}))
+        catalog = getattr(self.registry.fallback, "__self__", None)
+        if catalog is not None and words:
+            for t in catalog.toolkits():
+                text = f"{t['slug']} {t['name']} {t['description']} {' '.join(t['categories'])}".lower()
+                score = sum(w in text for w in words)
+                if score and catalog.available(t):
+                    hits.append((score + 0.5, {"kind": "integration", "integration_id": f"cx_{t['slug']}",
+                                               "name": t["name"], "description": t["description"][:200],
+                                               "via": "composio", "requires_connection": not t["no_auth"],
+                                               "connected": f"cx_{t['slug']}" in connected,
+                                               "hint": "usá linkhub_list_actions con este integration_id"}))
         hits.sort(key=lambda x: -x[0])
         return {"items": [h for _, h in hits[:20]]}
 

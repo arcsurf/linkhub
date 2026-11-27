@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from ...core.config import provider_env_names
 from ...core.errors import HubError
-from ..deps import flash, hub, render, require_csrf, require_login
+from ..deps import flash, hub, render, require_admin, require_csrf, require_login
 
 router = APIRouter()
 
@@ -22,7 +22,9 @@ async def settings_page(request: Request):
     h = hub(request)
     providers = [{"p": p, "source": h.apps.source(p.id), "integrations": h.registry.integrations_of(p.id)}
                  for p in sorted(h.registry.providers.values(), key=lambda p: p.name.lower())]
-    return render(request, "settings.html", active="settings", providers=[x for x in providers if x["integrations"]])
+    providers = [dict(x, composio=h.composio.mode(x["p"].id) == "composio") for x in providers if x["integrations"]]
+    return render(request, "settings.html", active="settings", providers=providers,
+                  composio_enabled=h.composio.enabled(), composio_source=h.apps.source("composio"))
 
 
 @router.get("/settings/providers/{provider_id}")
@@ -37,12 +39,17 @@ async def provider_page(request: Request, provider_id: str):
                   client_id=h.apps.client_id(prov.id), env_names=provider_env_names(prov.id),
                   values=h.apps.public_values(prov.id), has_value={f.name: bool(stored.get(f.name)) for f in prov.fields},
                   callback_url=h.callback_url(prov.id), integrations=h.registry.integrations_of(prov.id),
-                  after=request.session.get("after_provider"), test=h.oauth.last_test(prov.id))
+                  after=request.session.get("after_provider"), test=h.oauth.last_test(prov.id),
+                  composio_supported=h.composio.supports(prov.id) and prov.id != "composio",
+                  composio_enabled=h.composio.enabled(), mode=h.composio.mode(prov.id),
+                  composio_apps=[i for i in h.registry.integrations_of(prov.id) if i.composio_toolkit],
+                  own_only_apps=[i for i in h.registry.integrations_of(prov.id) if not i.composio_toolkit])
 
 
 @router.post("/settings/providers/{provider_id}")
 async def save_provider(request: Request, provider_id: str, csrf_token: str = Form("")):
     require_csrf(request, csrf_token)
+    require_admin(request)  # la configuración es de toda la plataforma
     h = hub(request)
     prov = h.registry.providers.get(provider_id)
     if not prov:
@@ -82,6 +89,7 @@ async def save_provider(request: Request, provider_id: str, csrf_token: str = Fo
 @router.post("/settings/providers/{provider_id}/delete")
 async def delete_provider(request: Request, provider_id: str, csrf_token: str = Form("")):
     require_csrf(request, csrf_token)
+    require_admin(request)  # la configuración es de toda la plataforma
     if hub(request).apps.delete(provider_id):
         flash(request, "ok", "Credenciales de la app borradas. Las cuentas ya conectadas siguen funcionando "
                               "hasta que haya que renovar su token.")
@@ -92,6 +100,7 @@ async def delete_provider(request: Request, provider_id: str, csrf_token: str = 
 async def test_provider(request: Request, provider_id: str, csrf_token: str = Form("")):
     """Prueba automática: credenciales (canje de un código inválido) y redirect URI (pantalla de autorización)."""
     require_csrf(request, csrf_token)
+    require_admin(request)  # la configuración es de toda la plataforma
     h = hub(request)
     if provider_id not in h.registry.providers:
         return Response("No existe ese proveedor", status_code=404)
@@ -107,9 +116,28 @@ async def test_provider(request: Request, provider_id: str, csrf_token: str = Fo
 async def test_provider_login(request: Request, provider_id: str, csrf_token: str = Form("")):
     """Prueba completa: inicio de sesión con permisos mínimos; el token se descarta."""
     require_csrf(request, csrf_token)
+    require_admin(request)  # la configuración es de toda la plataforma
     h = hub(request)
     try:
         return RedirectResponse(h.oauth.start_test_url(provider_id), status_code=303)
     except HubError as exc:
         flash(request, "error", exc.message)
         return RedirectResponse(f"/settings/providers/{provider_id}#test", status_code=303)
+
+
+@router.post("/settings/providers/{provider_id}/mode")
+async def set_mode(request: Request, provider_id: str, mode: str = Form("own"), csrf_token: str = Form("")):
+    """Modo de conexión del proveedor: app propia u OAuth gestionado por Composio."""
+    require_csrf(request, csrf_token)
+    require_admin(request)
+    h = hub(request)
+    prov = h.registry.providers.get(provider_id)
+    if not prov or not h.composio.supports(provider_id):
+        return Response("Ese proveedor no admite Composio", status_code=404)
+    if mode == "composio" and not h.composio.enabled():
+        flash(request, "error", "Primero configurá la API key de Composio (Configuración → Composio)")
+        return RedirectResponse("/settings/providers/composio", status_code=303)
+    h.composio.set_mode(provider_id, mode)
+    flash(request, "ok", f"{prov.name}: " + ("las cuentas nuevas se conectan por Composio" if mode == "composio"
+                                             else "las cuentas nuevas se conectan con tu propia app"))
+    return RedirectResponse(f"/settings/providers/{provider_id}", status_code=303)

@@ -15,6 +15,7 @@ PROVIDER = Provider(
     pkce=True,
     base_scopes=["read_user"],
     test_scopes=["read_user"],
+    composio_domains=['gitlab.com'],
     setup_steps=[
         "En GitLab → Preferences → Applications tocá 'Add new application'.",
         "Redirect URI: la de abajo. Marcá 'Confidential' y los scopes api y read_user.",

@@ -12,6 +12,7 @@ PROVIDER = Provider(
     extra_authorize_params={"response_mode": "query", "prompt": "select_account"},
     token_probe_reliable=False,
     test_scopes=['User.Read'],
+    composio_domains=['graph.microsoft.com'],
     setup_steps=[
         "En Microsoft Entra → Registros de aplicaciones → Nuevo registro.",
         "Tipos de cuenta: 'Cuentas en cualquier directorio organizativo y cuentas personales de Microsoft'.",

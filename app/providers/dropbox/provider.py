@@ -11,6 +11,7 @@ PROVIDER = Provider(
     base_scopes=["account_info.read"],
     extra_authorize_params={"token_access_type": "offline"},
     test_scopes=["account_info.read"],
+    composio_domains=['api.dropboxapi.com', 'content.dropboxapi.com'],
     setup_steps=[
         "En dropbox.com/developers/apps tocá 'Create app' → 'Scoped access' → 'Full Dropbox'.",
         "Permissions: marcá account_info.read, files.metadata.read, files.content.read y files.content.write "

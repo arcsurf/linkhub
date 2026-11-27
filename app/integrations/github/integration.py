@@ -11,6 +11,7 @@ INTEGRATION = Integration(
     color="#181717",
     auth_type="oauth2",
     provider="github",
+    composio_toolkit="github",
     scopes=["repo"],
     describe_account=a.describe_account,
     keywords=["repo", "issue", "código"],

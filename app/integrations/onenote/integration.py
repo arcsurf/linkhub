@@ -6,7 +6,7 @@ from . import actions as a
 
 INTEGRATION = Integration(
     id="onenote", name="OneNote", description="Blocs de notas, secciones y páginas: leer y crear notas",
-    category="microsoft", color="#7719AA", auth_type="oauth2", provider="microsoft",
+    category="microsoft", color="#7719AA", auth_type="oauth2", provider="microsoft", composio_toolkit="onenote",
     scopes=["Notes.ReadWrite"], describe_account=describe_account,
     keywords=["notas", "onenote", "cuaderno", "apuntes"],
     actions=actions(

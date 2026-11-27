@@ -6,7 +6,7 @@ from . import actions as a
 
 INTEGRATION = Integration(
     id="google_analytics", name="Google Analytics", description="Reportes de tus propiedades de Google Analytics 4",
-    category="google", color="#E37400", auth_type="oauth2", provider="google",
+    category="google", color="#E37400", auth_type="oauth2", provider="google", composio_toolkit="google_analytics",
     scopes=["https://www.googleapis.com/auth/analytics.readonly"], describe_account=describe_account,
     keywords=["analytics", "ga4", "visitas", "tráfico", "métricas", "usuarios"],
     setup_notes="Habilitá la Google Analytics Admin API y la Google Analytics Data API.",

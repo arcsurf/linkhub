@@ -57,9 +57,9 @@ def build_mcp(hub: Hub) -> FastMCP:
         return _safe(hub.search, query)
 
     @mcp.tool()
-    def linkhub_get_integration(integration_id: str) -> dict[str, Any]:
+    async def linkhub_get_integration(integration_id: str) -> dict[str, Any]:
         """Metadatos de una integración: para qué sirve, estado de conexión, acciones y notas de configuración."""
-        return _safe(hub.get_integration_info, integration_id)
+        return await _safe_async(hub.get_integration_info_async(integration_id))
 
     @mcp.tool()
     def linkhub_get_connection(integration_id: str) -> dict[str, Any]:
@@ -72,14 +72,14 @@ def build_mcp(hub: Hub) -> FastMCP:
         return _safe(hub.connect_app, integration_id)
 
     @mcp.tool()
-    def linkhub_list_actions(integration_id: str) -> dict[str, Any]:
+    async def linkhub_list_actions(integration_id: str) -> dict[str, Any]:
         """Lista las acciones de una integración con su schema completo."""
-        return _safe(hub.list_actions, integration_id)
+        return await _safe_async(hub.list_actions_async(integration_id))
 
     @mcp.tool()
-    def linkhub_get_action(integration_id: str, action_id: str) -> dict[str, Any]:
+    async def linkhub_get_action(integration_id: str, action_id: str) -> dict[str, Any]:
         """Schema y metadatos de seguridad (side_effect_level, requires_confirmation) de una acción."""
-        return _safe(hub.get_action, integration_id, action_id)
+        return await _safe_async(hub.get_action_async(integration_id, action_id))
 
     @mcp.tool()
     async def linkhub_execute(

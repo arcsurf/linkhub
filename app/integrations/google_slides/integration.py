@@ -8,7 +8,7 @@ _ID = string("Id de la presentación (entre /d/ y /edit en la URL)")
 
 INTEGRATION = Integration(
     id="google_slides", name="Google Slides", description="Leer, crear y agregar diapositivas a presentaciones",
-    category="google", color="#FBBC04", auth_type="oauth2", provider="google",
+    category="google", color="#FBBC04", auth_type="oauth2", provider="google", composio_toolkit="googleslides",
     scopes=["https://www.googleapis.com/auth/presentations"], describe_account=describe_account,
     keywords=["presentación", "diapositivas", "slides", "powerpoint"],
     setup_notes="Habilitá la Google Slides API en tu proyecto de Google Cloud.",

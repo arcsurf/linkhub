@@ -19,6 +19,10 @@
 </a>
 {% endif %}
 
+{% if composio_more %}
+<a class="public-strip" href="/composio"><span>{{ composio_more }} apps más vía Composio</span><span aria-hidden="true">→</span></a>
+{% endif %}
+
 {% for section in sections %}
 <section data-section>
   <div class="section-label">{{ section.label }}</div>

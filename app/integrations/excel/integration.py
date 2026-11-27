@@ -16,6 +16,7 @@ INTEGRATION = Integration(
     color="#217346",
     auth_type="oauth2",
     provider="microsoft",
+    composio_toolkit="excel",
     scopes=["Files.ReadWrite"],
     describe_account=describe_account,
     keywords=["planilla", "xlsx", "spreadsheet", "tabla"],

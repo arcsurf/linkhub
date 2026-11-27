@@ -131,7 +131,7 @@ def test_migrates_v1_database_keeping_connections(tmp_path):
     assert hub.repo.find_execution_by_idempotency(DEFAULT_TENANT, "linkedin", "create_linked_in_post", "k1")
     assert hub.connection_state(hub._integration("linkedin"))["state"] == "healthy"
     with hub.repo.engine.connect() as c:
-        assert c.execute(text("select version_num from alembic_version")).scalar_one() == "0004"
+        assert c.execute(text("select version_num from alembic_version")).scalar_one() == "0005"
         # las credenciales v1 (clave maestra) quedaron re-cifradas con la clave del tenant
         assert c.execute(text("select credentials_enc from connections")).scalar_one().startswith("t1:")
         assert c.execute(text("select client_secret_enc from provider_apps")).scalar_one().startswith("t1:")
