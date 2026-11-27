@@ -16,6 +16,7 @@ API = "https://backend.composio.dev/api/v3.1"
 
 TOOLKITS = {"items": [
     {"slug": "hubspot", "name": "HubSpot", "no_auth": False, "composio_managed_auth_schemes": ["OAUTH2"],
+     "deprecated": {"toolkitId": "635cc036"},
      "meta": {"description": "CRM", "categories": [{"name": "CRM"}], "logo": "https://logos.example/hubspot.png"}},
     {"slug": "openweather", "name": "OpenWeather", "no_auth": True, "composio_managed_auth_schemes": [],
      "meta": {"description": "HN"}},
@@ -23,13 +24,18 @@ TOOLKITS = {"items": [
      "meta": {"description": "x"}},
     {"slug": "gmail", "name": "Gmail", "no_auth": False, "composio_managed_auth_schemes": ["OAUTH2"], "meta": {}},
     {"slug": "twitter", "name": "Twitter", "no_auth": False, "composio_managed_auth_schemes": [], "meta": {}},
+    {"slug": "oldapp", "name": "Vieja", "no_auth": True, "deprecated": {"is_deprecated": True}, "meta": {}},
 ], "next_cursor": None}
 TOOLS = {"items": [
     {"slug": "HUBSPOT_LIST_CONTACTS", "description": "Lista contactos",
      "input_parameters": {"type": "object", "properties": {"limit": {"type": "integer"}}, "required": []}},
-    {"slug": "HUBSPOT_CREATE_CONTACT", "description": "Crea un contacto",
+    {"slug": "HUBSPOT_CREATE_CONTACT", "description": "Crea un contacto", "version": "20261116_01",
+     "deprecated": {"is_deprecated": False}, "tags": ["updateHint"],
      "input_parameters": {"type": "object", "properties": {"email": {"type": "string"}}, "required": ["email", "fantasma"]}},
     {"slug": "HUBSPOT_DELETE_CONTACT", "description": "Borra", "input_parameters": None},
+    {"slug": "HUBSPOT_FETCH_OWNERS", "description": "Lee", "tags": ["readOnlyHint"], "input_parameters": None},
+    {"slug": "HUBSPOT_PURGE", "description": "Borra todo", "tags": ["destructiveHint"], "input_parameters": None},
+    {"slug": "HUBSPOT_OLD", "description": "Vieja", "is_deprecated": True, "input_parameters": None},
 ]}
 
 
@@ -62,7 +68,10 @@ async def test_catalog_excludes_natives_and_api_key_apps(cx, api):
 
 async def test_actions_loaded_from_tools(cx, api):
     acts = {a["action_id"]: a for a in (await cx.list_actions_async("cx_hubspot"))["items"]}
-    assert set(acts) == {"hubspot_list_contacts", "hubspot_create_contact", "hubspot_delete_contact"}
+    assert set(acts) == {"hubspot_list_contacts", "hubspot_create_contact", "hubspot_delete_contact",
+                         "hubspot_fetch_owners", "hubspot_purge"}
+    assert acts["hubspot_fetch_owners"]["side_effect_level"] == "read"
+    assert acts["hubspot_purge"]["side_effect_level"] == "delete"
     assert acts["hubspot_list_contacts"]["side_effect_level"] == "read"
     assert acts["hubspot_create_contact"]["requires_confirmation"] is True
     assert acts["hubspot_create_contact"]["input_schema"]["required"] == ["email"]  # se limpian requeridos inexistentes
@@ -79,7 +88,8 @@ async def test_execute_connected_tool(cx, api):
     out = await cx.execute("cx_hubspot", "hubspot_create_contact", {"email": "a@x.com"}, confirm=True)
     assert out["output"] == {"id": "c1"}
     sent = body(api.last("POST", f"{API}/tools/execute/HUBSPOT_CREATE_CONTACT"))
-    assert sent == {"arguments": {"email": "a@x.com"}, "user_id": "linkhub-default", "connected_account_id": "ca_h"}
+    assert sent == {"arguments": {"email": "a@x.com"}, "user_id": "linkhub-default", "connected_account_id": "ca_h",
+                    "version": "20261116_01"}
     api.add("POST", f"{API}/tools/execute/HUBSPOT_LIST_CONTACTS",
             {"data": {}, "successful": False, "error": "Rate limited"})
     with pytest.raises(HubError) as e:

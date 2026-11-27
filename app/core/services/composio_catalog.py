@@ -31,7 +31,19 @@ NATIVE_EQUIVALENTS = {"twitter", "x", "instagram", "facebook", "reddit", "discor
                       "threads", "giphy", "googleforms", "googlecontacts", "googlemaps", "sharepoint_graph"}
 
 
-def side_effect_for(tool_slug: str) -> str:
+def _is_deprecated(value: Any) -> bool:
+    # Composio manda "deprecated" como objeto con metadatos (p. ej. {"toolkitId": ...}); solo cuenta un flag explícito.
+    if isinstance(value, dict):
+        return value.get("is_deprecated") is True
+    return value is True
+
+
+def side_effect_for(tool_slug: str, tags: list[str] | None = None) -> str:
+    hints = {str(t) for t in tags or []}
+    if "destructiveHint" in hints:
+        return "delete"
+    if "readOnlyHint" in hints and not hints & {"updateHint", "destructiveHint"}:
+        return "read"
     words = set(re.split(r"[_\W]+", tool_slug.upper()))
     if words & set(DELETE_WORDS):
         return "delete"
@@ -84,7 +96,7 @@ class ComposioCatalog:
         toolkits = {}
         for t in items:
             slug = str(t.get("slug") or "").lower()
-            if not slug or slug.replace("_", "") in native or slug in native or t.get("deprecated"):
+            if not slug or slug.replace("_", "") in native or slug in native or _is_deprecated(t.get("deprecated")):
                 continue
             managed = [s for s in t.get("composio_managed_auth_schemes") or [] if "OAUTH" in str(s).upper()]
             toolkits[slug] = {"slug": slug, "name": t.get("name") or slug, "no_auth": bool(t.get("no_auth")),
@@ -149,21 +161,24 @@ class ComposioCatalog:
                 break
         actions: dict[str, Action] = {}
         for tool in tools:
-            if tool.get("is_deprecated"):
+            if tool.get("is_deprecated") is True or _is_deprecated(tool.get("deprecated")):
                 continue
             slug = str(tool.get("slug") or "")
             if not slug:
                 continue
             actions[slug.lower()] = Action(
-                slug.lower(), (tool.get("description") or tool.get("name") or slug)[:1000], side_effect_for(slug),
-                _schema(tool.get("input_parameters")), self._handler(slug, integ.auth_type == "none"))
+                slug.lower(), (tool.get("description") or tool.get("name") or slug)[:1000],
+                side_effect_for(slug, tool.get("tags")), _schema(tool.get("input_parameters")),
+                self._handler(slug, integ.auth_type == "none", tool.get("version")))
         integ.actions = actions
         self._tools_at[integ.id] = time.time()
         return integ
 
-    def _handler(self, tool_slug: str, no_auth: bool):
+    def _handler(self, tool_slug: str, no_auth: bool, version: str | None = None):
         async def run(ctx: ActionContext, data: dict[str, Any]) -> Any:
             body: dict[str, Any] = {"arguments": data, "user_id": self.composio.user_id(current_tenant())}
+            if version:
+                body["version"] = version
             if not no_auth:
                 body["connected_account_id"] = ctx.credentials.get("connected_account_id")
             resp = await ctx.http.post(f"{API}/tools/execute/{tool_slug}", json=body,
