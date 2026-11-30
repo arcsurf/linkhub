@@ -7,6 +7,8 @@ más. Las credenciales quedan **en tu infraestructura**, cifradas, y nunca pasan
 Hoy corre en una VM de Proxmox con SQLite. Está diseñado para pasar a la nube sin reescribir nada: PostgreSQL,
 varias réplicas sin estado y multi-tenant desde el modelo de datos.
 
+![Panel de conexiones de LinkHub](docs/img/conexiones.png)
+
 ## Qué incluye
 
 - **Servidor MCP** en `/mcp`, protegido con API key. Herramientas con prefijo `linkhub_`: `list_integrations`,
