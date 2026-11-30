@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,50 +8,51 @@
 <link rel="stylesheet" href="/static/app.css?v={{ version }}">
 <script src="/static/theme.js?v={{ version }}"></script>
 </head>
-<body>
+<body data-copied="{{ _('Copied') }}">
 {% block body %}
 <div class="shell">
   <aside class="sidebar">
     <a class="brand" href="/">
       <span class="brand-mark">L</span>
-      <span class="brand-text"><span class="brand-name">LinkHub</span><br><span class="brand-sub">{{ user.tenant_name if user else "Espacio personal" }}</span></span>
+      <span class="brand-text"><span class="brand-name">LinkHub</span><br><span class="brand-sub">{{ user.tenant_name if user else _("Personal space") }}</span></span>
     </a>
     <nav class="nav">
-      <a href="/" class="{{ 'active' if active == 'connections' }}" title="Conexiones">
+      <a href="/" class="{{ 'active' if active == 'connections' }}" title="{{ _('Connections') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 7 5a3 3 0 0 0-4 4l2 2"/><path d="m15 17 2 2a3 3 0 0 0 4-4l-2-2"/><path d="m8 16 8-8"/></svg>
-        <span>Conexiones</span></a>
-      <a href="/public" class="{{ 'active' if active == 'public' }}" title="Datos públicos">
+        <span>{{ _("Connections") }}</span></a>
+      <a href="/public" class="{{ 'active' if active == 'public' }}" title="{{ _('Public data') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg>
-        <span>Datos públicos</span></a>
-      <a href="/composio" class="{{ 'active' if active == 'composio' }}" title="Más apps (Composio)">
+        <span>{{ _("Public data") }}</span></a>
+      <a href="/composio" class="{{ 'active' if active == 'composio' }}" title="{{ _('More apps (Composio)') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>
-        <span>Más apps</span></a>
-      <a href="/install" class="{{ 'active' if active == 'install' }}" title="Instalar">
+        <span>{{ _("More apps") }}</span></a>
+      <a href="/install" class="{{ 'active' if active == 'install' }}" title="{{ _('Install') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-        <span>Instalar</span></a>
-      <a href="/logs" class="{{ 'active' if active == 'logs' }}" title="Registros">
+        <span>{{ _("Install") }}</span></a>
+      <a href="/logs" class="{{ 'active' if active == 'logs' }}" title="{{ _('Logs') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-        <span>Registros</span></a>
-      <a href="/settings" class="{{ 'active' if active == 'settings' }}" title="Configuración">
+        <span>{{ _("Logs") }}</span></a>
+      <a href="/settings" class="{{ 'active' if active == 'settings' }}" title="{{ _('Settings') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-        <span>Configuración</span></a>
-      <a href="/account" class="{{ 'active' if active == 'account' }}" title="Mi cuenta">
+        <span>{{ _("Settings") }}</span></a>
+      <a href="/account" class="{{ 'active' if active == 'account' }}" title="{{ _('My account') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-        <span>Mi cuenta</span></a>
+        <span>{{ _("My account") }}</span></a>
       {% if user and user.is_admin %}
-      <a href="/users" class="{{ 'active' if active == 'users' }}" title="Usuarios">
+      <a href="/users" class="{{ 'active' if active == 'users' }}" title="{{ _('Users') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.5a7 7 0 0 1 4 6.5"/></svg>
-        <span>Usuarios</span></a>
+        <span>{{ _("Users") }}</span></a>
       {% endif %}
     </nav>
+    {% include "_lang.html" %}
     <div class="sidebar-foot">
       <span class="grow small" title="v{{ version }}">{{ user.username if user else "" }}<br><span class="muted">v{{ version }}</span></span>
-      <button class="icon-btn" type="button" data-theme-toggle title="Cambiar tema" aria-label="Cambiar tema">
+      <button class="icon-btn" type="button" data-theme-toggle title="{{ _('Toggle theme') }}" aria-label="{{ _('Toggle theme') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
       </button>
       <form method="post" action="/logout">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
-        <button class="icon-btn" type="submit" title="Salir" aria-label="Salir">
+        <button class="icon-btn" type="submit" title="{{ _('Sign out') }}" aria-label="{{ _('Sign out') }}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
         </button>
       </form>

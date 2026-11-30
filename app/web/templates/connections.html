@@ -1,57 +1,58 @@
 {% extends "base.html" %}
-{% block title %}Conexiones · LinkHub{% endblock %}
+{% block title %}{{ _("Connections") }} · LinkHub{% endblock %}
 {% block topbar %}
-<span class="title">Conexiones</span>
-<span class="right"><span class="badge">{{ connected }} de {{ total }} conectadas</span></span>
+<span class="title">{{ _("Connections") }}</span>
+<span class="right"><span class="badge">{{ _("{connected} of {total} connected", connected=connected, total=total) }}</span></span>
 {% endblock %}
 {% block content %}
 <div class="search">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-  <input id="app-search" type="search" placeholder="Buscar apps…" autocomplete="off" aria-label="Buscar apps">
+  <input id="app-search" type="search" placeholder="{{ _('Search apps…') }}" autocomplete="off" aria-label="{{ _('Search apps') }}">
   <span class="keys"><kbd>Ctrl</kbd><kbd>K</kbd></span>
 </div>
 
 {% if public %}
-<div class="section-label">Datos públicos</div>
+<div class="section-label">{{ _("Public data") }}</div>
 <a class="public-strip" href="/public">
   <span class="mini-icons">{% for c in public[:8] %}<img src="/icons/{{ c.id }}.svg" alt="" loading="lazy">{% endfor %}</span>
-  <span>{{ public | length }} conectores funcionan sin login</span><span aria-hidden="true">→</span>
+  <span>{{ _("{n} connectors work without login", n=public | length) }}</span><span aria-hidden="true">→</span>
 </a>
 {% endif %}
 
 {% if composio_more %}
-<a class="public-strip" href="/composio"><span>{{ composio_more }} apps más vía Composio</span><span aria-hidden="true">→</span></a>
+<a class="public-strip" href="/composio"><span>{{ _("{n} more apps via Composio", n=composio_more) }}</span><span aria-hidden="true">→</span></a>
 {% endif %}
 
 {% for section in sections %}
+{% set section_label = _(section.label) %}
 <section data-section>
-  <div class="section-label">{{ section.label }}</div>
+  <div class="section-label">{{ section_label }}</div>
   <div class="grid">
     {% for c in section["items"] %}
     {% if c.available %}
-    <div class="card" data-search="{{ c.name }} {{ c.id }} {{ section.label }} {{ c.keywords }}">
+    <div class="card" data-search="{{ c.name }} {{ c.id }} {{ section_label }} {{ c.keywords }}">
       <a class="card-main" href="/integrations/{{ c.id }}">
         <img src="/icons/{{ c.id }}.svg" alt="" loading="lazy">
         <span class="name">{{ c.name }}
-          {% if c.label %}<small>{{ c.label }}{% if c.count > 1 %} · +{{ c.count - 1 }}{% endif %}</small>
-          {% elif c.status == 'needs_setup' %}<small>Falta configurar</small>{% endif %}
+          {% if c.label %}<small>{{ _(c.label) if c.label_is_status else c.label }}{% if c.count > 1 %} · +{{ c.count - 1 }}{% endif %}</small>
+          {% elif c.status == 'needs_setup' %}<small>{{ _("Needs setup") }}</small>{% endif %}
         </span>
       </a>
-      {% if c.status == 'healthy' %}<a class="state healthy" href="/integrations/{{ c.id }}" title="Conectada" aria-label="{{ c.name }}: conectada">✓</a>
-      {% elif c.status == 'needs_reauth' %}<a class="state needs_reauth" href="/connect/{{ c.id }}?next=/" title="Volver a iniciar sesión" aria-label="Reconectar {{ c.name }}">!</a>
-      {% elif c.status == 'needs_setup' %}<a class="state setup" href="/connect/{{ c.id }}?next=/" title="Configurar la app y conectar" aria-label="Configurar y conectar {{ c.name }}">+</a>
-      {% else %}<a class="state add" href="/connect/{{ c.id }}?next=/" title="Iniciar sesión en {{ c.name }}" aria-label="Conectar {{ c.name }}">+</a>{% endif %}
+      {% if c.status == 'healthy' %}<a class="state healthy" href="/integrations/{{ c.id }}" title="{{ _('Connected') }}" aria-label="{{ _('{name}: connected', name=c.name) }}">✓</a>
+      {% elif c.status == 'needs_reauth' %}<a class="state needs_reauth" href="/connect/{{ c.id }}?next=/" title="{{ _('Sign in again') }}" aria-label="{{ _('Reconnect {name}', name=c.name) }}">!</a>
+      {% elif c.status == 'needs_setup' %}<a class="state setup" href="/connect/{{ c.id }}?next=/" title="{{ _('Set up the app and connect') }}" aria-label="{{ _('Set up and connect {name}', name=c.name) }}">+</a>
+      {% else %}<a class="state add" href="/connect/{{ c.id }}?next=/" title="{{ _('Sign in to {name}', name=c.name) }}" aria-label="{{ _('Connect {name}', name=c.name) }}">+</a>{% endif %}
     </div>
     {% else %}
-    <div class="card planned" data-search="{{ c.name }} {{ c.id }} {{ section.label }}" title="Todavía no está implementada">
+    <div class="card planned" data-search="{{ c.name }} {{ c.id }} {{ section_label }}" title="{{ _('Not implemented yet') }}">
       <img src="/icons/{{ c.id }}.svg" alt="" loading="lazy">
       <span class="name">{{ c.name }}</span>
-      <span class="tag">Pronto</span>
+      <span class="tag">{{ _("Soon") }}</span>
     </div>
     {% endif %}
     {% endfor %}
   </div>
 </section>
 {% endfor %}
-<p id="search-empty" class="empty hidden">No hay apps que coincidan con la búsqueda.</p>
+<p id="search-empty" class="empty hidden">{{ _("No apps match your search.") }}</p>
 {% endblock %}

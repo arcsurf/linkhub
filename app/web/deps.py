@@ -11,24 +11,30 @@ from typing import Any
 from fastapi import Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
 
 from .. import __version__
 from ..core.config import Settings
 from ..core.hub import Hub
+from .i18n import LANGUAGES, N_, request_language, translate, translate_html
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 TEMPLATES.env.filters["ts"] = lambda t: time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(t)) if t else ""
-TEMPLATES.env.filters["ago"] = lambda t: _ago(t)
 
 
-def _ago(t: float | None) -> str:
+@pass_context
+def _ago(ctx: Any, t: float | None) -> str:
+    _ = ctx["_"]
     if not t:
-        return "nunca"
+        return _(N_("never"))
     d = max(0, time.time() - t)
     for size, unit in ((86400, "d"), (3600, "h"), (60, "min")):
         if d >= size:
-            return f"hace {int(d // size)} {unit}"
-    return "recién"
+            return _(N_("{n} {unit} ago"), n=int(d // size), unit=unit)
+    return _(N_("just now"))
+
+
+TEMPLATES.env.filters["ago"] = _ago
 
 
 class LoginRequired(Exception):
@@ -92,17 +98,32 @@ def check_csrf(request: Request, token: str) -> bool:
 def require_csrf(request: Request, token: str) -> None:
     require_login(request)
     if not check_csrf(request, token):
-        flash(request, "error", "La sesión del formulario venció; probá de nuevo")
+        flash(request, "error", N_("The form session expired; please try again"))
         raise LoginRequired()
 
 
-def flash(request: Request, kind: str, msg: str) -> None:
-    request.session["flash"] = {"kind": kind, "msg": msg}
+def flash(request: Request, kind: str, msg: str, **params: Any) -> None:
+    """``msg`` is English (the catalog key) with ``{params}``; it is translated when the page is rendered."""
+    request.session["flash"] = {"kind": kind, "msg": msg, "params": {k: str(v) for k, v in params.items()}}
+
+
+def lang(request: Request) -> str:
+    return request_language(request, settings(request).language)
+
+
+def gettext(request: Request):
+    code = lang(request)
+    return lambda msg, **params: translate(code, msg, **params)
 
 
 def render(request: Request, name: str, active: str = "", **ctx: Any) -> HTMLResponse:
     s = settings(request)
+    code = lang(request)
+    _ = gettext(request)
+    fl = request.session.pop("flash", None)
+    if fl:
+        fl = {"kind": fl["kind"], "msg": _(fl["msg"], **(fl.get("params") or {}))}
     ctx.update(request=request, csrf=csrf_token(request), version=__version__, base_url=s.base_url,
-               flash=request.session.pop("flash", None), active=active, user=current_user(request),
+               flash=fl, active=active, user=current_user(request), _=_, _h=lambda msg, **p: translate_html(code, msg, **p), lang=code, languages=LANGUAGES,
                email_enabled=hub(request).mailer.enabled, allow_signup=s.allow_signup)
     return TEMPLATES.TemplateResponse(request, name, ctx)

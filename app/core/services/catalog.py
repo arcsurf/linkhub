@@ -176,15 +176,16 @@ class CatalogService:
             cards[integ.category].append({
                 "id": integ.id, "name": integ.name, "description": integ.description, "color": integ.color,
                 "icon": integ.id in self.registry.icons, "status": status, "available": True,
-                "label": (conn["label"] if conn else ("Configurada" if status == "healthy" and integ.auth_type == "app"
+                "label": (conn["label"] if conn else ("Configured" if status == "healthy" and integ.auth_type == "app"
                                                       else None)), "count": conn["count"] if conn else 0,
+                "label_is_status": not conn,  # "Configured" se traduce; el nombre de una cuenta, no
                 "provider": integ.provider, "keywords": " ".join(integ.keywords),
             })
         for p in self.registry.planned:
             if p.category == "public":
                 continue
             cards[p.category].append({"id": p.id, "name": p.name, "color": p.color, "icon": False,
-                                      "status": "planned", "available": False, "description": "",
+                                      "status": "planned", "available": False, "description": "", "label_is_status": False,
                                       "label": None, "count": 0, "provider": None, "keywords": ""})
         out = []
         for key, label in CATEGORY_LABELS.items():

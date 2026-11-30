@@ -72,7 +72,7 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
 
     @app.exception_handler(Forbidden)
     async def _forbidden(request: Request, _: Forbidden):
-        return JSONResponse({"error": "forbidden", "message": "Solo para administradores"}, status_code=403)
+        return JSONResponse({"error": "forbidden", "message": "Administrators only"}, status_code=403)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, Any]:

@@ -21,14 +21,15 @@ SideEffect = Literal["read", "write", "delete"]
 AuthType = Literal["oauth2", "app", "api_key", "none"]
 Category = Literal["google", "microsoft", "social", "productivity", "developer", "other", "public"]
 
+# En inglés: el panel las traduce (app/web/locales).
 CATEGORY_LABELS: dict[str, str] = {
     "google": "Google",
     "microsoft": "Microsoft",
-    "social": "Redes sociales",
-    "productivity": "Productividad",
-    "developer": "Desarrollo",
-    "other": "Otras",
-    "public": "Datos públicos",   # conectores sin login (auth_type="none"): no se conectan, se usan directo
+    "social": "Social media",
+    "productivity": "Productivity",
+    "developer": "Development",
+    "other": "Other",
+    "public": "Public data",   # conectores sin login (auth_type="none"): no se conectan, se usan directo
 }
 
 

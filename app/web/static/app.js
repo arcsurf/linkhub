@@ -21,6 +21,12 @@
     try { localStorage.setItem("linkhub-theme", next); } catch (e) { /* sin storage */ }
   });
 
+  // ---- selector de idioma: cambia al elegir
+  document.addEventListener("change", function (ev) {
+    var form = ev.target.closest("[data-lang-picker]");
+    if (form) form.submit();
+  });
+
   // ---- confirmaciones en formularios destructivos
   document.addEventListener("submit", function (ev) {
     var msg = ev.target.getAttribute("data-confirm");
@@ -36,7 +42,7 @@
     var text = src.innerText.trim();
     var done = function () {
       var old = btn.textContent;
-      btn.textContent = "Copiado";
+      btn.textContent = document.body.getAttribute("data-copied") || "Copied";
       setTimeout(function () { btn.textContent = old; }, 1400);
     };
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done);

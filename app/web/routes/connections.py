@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, RedirectResponse, Response
 
 from ...core.errors import HubError
 from ...core.tenancy import current_tenant
+from ..i18n import N_
 from ..deps import flash, hub, logged_in, render, require_csrf, require_login
 
 router = APIRouter()
@@ -77,12 +78,21 @@ async def connect(request: Request, integration_id: str, next: str = ""):
         if exc.code == "needs_app_credentials" and integ.provider:
             # Primero configurar la app del proveedor; al guardar, vuelve a la app para conectarla.
             prov = h.registry.providers[integ.provider]
-            flash(request, "error", f"Antes de conectar {integ.name}, configurá la app OAuth de {prov.name} "
-                                    "(una sola vez para todas sus apps).")
+            flash(request, "error", N_("Before connecting {app}, set up the {provider} OAuth app (once for all its apps)."),
+                  app=integ.name, provider=prov.name)
             request.session["after_provider"] = f"/integrations/{integ.id}"
             return RedirectResponse(f"/settings/providers/{prov.id}", status_code=303)
         flash(request, "error", exc.message)
         return RedirectResponse(f"/integrations/{integ.id}", status_code=303)
+
+
+def _flash_connected(request: Request, res: dict, via_composio: bool = False) -> None:
+    if res["account_label"]:
+        flash(request, "ok", N_("Connected through Composio: {account}") if via_composio else N_("Connected: {account}"),
+              account=res["account_label"])
+    else:
+        flash(request, "ok", N_("Connected through Composio: account #{id}") if via_composio
+              else N_("Connected: account #{id}"), id=res["connection_id"])
 
 
 @router.get("/oauth/callback/{provider_id}")
@@ -106,7 +116,7 @@ async def oauth_callback(request: Request, provider_id: str, code: str = "", sta
         h.oauth.record_test(provider_id, h.oauth.login_test_result(
             provider_id, "fail", f"El proveedor devolvió un error al autorizar: {error} {error_description}".strip()),
             tenant_id=peek["tenant_id"])
-        flash(request, "error", f"La prueba de inicio de sesión falló: {error} {error_description}".strip())
+        flash(request, "error", N_("The sign-in test failed: {error}"), error=f"{error} {error_description}".strip())
         return RedirectResponse(f"/settings/providers/{provider_id}#test", status_code=303)
     if error or not code:
         saved = h.repo.pop_oauth_state(state) if state else None
@@ -128,7 +138,7 @@ async def oauth_callback(request: Request, provider_id: str, code: str = "", sta
             flash(request, "ok" if res["status"] == "ok" else "error", res["detail"])
             return RedirectResponse(f"/settings/providers/{provider_id}#test", status_code=303)
         back = request.session.pop("after_connect", None) or f"/integrations/{res['integration_id']}"
-        flash(request, "ok", f"Conectado: {res['account_label'] or 'cuenta #' + str(res['connection_id'])}")
+        _flash_connected(request, res)
     except HubError as exc:
         flash(request, "error", f"{exc.message} {exc.details.get('body', '')}".strip())
     return RedirectResponse(back, status_code=303)
@@ -145,7 +155,7 @@ async def composio_callback(request: Request, state: str = "", status: str = "",
     except HubError as exc:
         flash(request, "error", f"{exc.message} {exc.details.get('body', '')}".strip())
         return RedirectResponse("/", status_code=303)
-    flash(request, "ok", f"Conectado por Composio: {res['account_label'] or 'cuenta #' + str(res['connection_id'])}")
+    _flash_connected(request, res, via_composio=True)
     back = request.session.pop("after_connect", None) or f"/integrations/{res['integration_id']}"
     return RedirectResponse(back, status_code=303)
 
@@ -176,7 +186,7 @@ async def oauth_fragment(request: Request, provider_id: str, state: str = Form("
     if res.get("test"):
         flash(request, "ok" if res["status"] == "ok" else "error", res["detail"])
         return RedirectResponse(f"/settings/providers/{provider_id}#test", status_code=303)
-    flash(request, "ok", f"Conectado: {res['account_label'] or 'cuenta #' + str(res['connection_id'])}")
+    _flash_connected(request, res)
     back = request.session.pop("after_connect", None) or f"/integrations/{res['integration_id']}"
     return RedirectResponse(back, status_code=303)
 
@@ -190,7 +200,7 @@ async def delete_connection(request: Request, connection_id: int, integration_id
     if conn and conn["credentials"].get("via") == "composio" and h.composio.enabled():
         await h.composio.delete_account(conn["credentials"]["connected_account_id"])
     if h.repo.delete_connection(current_tenant(), connection_id):
-        flash(request, "ok", "Conexión eliminada y credenciales borradas")
+        flash(request, "ok", N_("Connection removed and credentials deleted"))
     return RedirectResponse(f"/integrations/{integration_id}", status_code=303)
 
 
@@ -199,7 +209,7 @@ async def make_default(request: Request, connection_id: int, integration_id: str
                        csrf_token: str = Form("")):
     require_csrf(request, csrf_token)
     if hub(request).repo.set_default(current_tenant(), connection_id):
-        flash(request, "ok", "Cuenta predeterminada actualizada")
+        flash(request, "ok", N_("Default account updated"))
     return RedirectResponse(f"/integrations/{integration_id}", status_code=303)
 
 

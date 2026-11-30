@@ -1,24 +1,25 @@
 {% extends "base.html" %}
-{% block title %}Nueva contraseña · LinkHub{% endblock %}
+{% block title %}{{ _("New password") }} · LinkHub{% endblock %}
 {% block body %}
 <div class="login-wrap">
   <div class="login">
-    <div class="brand"><span class="brand-mark">L</span><span><span class="brand-name">LinkHub</span><br><span class="brand-sub">Hub de integraciones</span></span></div>
+    <div class="brand"><span class="brand-mark">L</span><span><span class="brand-name">LinkHub</span><br><span class="brand-sub">{{ _("Integration hub") }}</span></span></div>
     {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.msg }}</div>{% endif %}
     <div class="panel">
-      <h1 class="h-sm">Nueva contraseña</h1>
-      <p class="muted small">Cuenta: <strong>{{ username }}</strong>. Al guardarla se cierran todas las sesiones abiertas.</p>
+      <h1 class="h-sm">{{ _("New password") }}</h1>
+      <p class="muted small">{{ _h("Account: <strong>{name}</strong>. Saving it signs out every open session.", name=username) }}</p>
       <form method="post" action="/reset/{{ token }}">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
         <input type="text" name="username" value="{{ username }}" autocomplete="username" hidden>
-        <label for="password">Contraseña nueva <span class="muted">(mínimo 10 caracteres)</span></label>
+        <label for="password">{{ _("New password") }} <span class="muted">({{ _("at least 10 characters") }})</span></label>
         <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" autofocus required>
-        <label for="password2">Repetila</label>
+        <label for="password2">{{ _("Repeat it") }}</label>
         <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="10" required>
-        <p class="row"><button class="btn" type="submit">Guardar</button></p>
+        <p class="row"><button class="btn" type="submit">{{ _("Save") }}</button></p>
       </form>
     </div>
     <p class="muted small">LinkHub v{{ version }} · {{ base_url }}</p>
+    {% include "_lang.html" %}
   </div>
 </div>
 {% endblock %}

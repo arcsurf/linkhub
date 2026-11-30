@@ -91,7 +91,7 @@ def _csrf(html: str) -> str:
 
 def _login(c: httpx.Client) -> httpx.Response:
     r = c.get("/")
-    assert "Usuario o email" in r.text and "¿Olvidaste la contraseña?" in r.text
+    assert "Username or email" in r.text and "Forgot your password?" in r.text
     return c.post("/login", data={"username": "admin", "password": "e2e-admin", "csrf_token": _csrf(r.text)})
 
 
@@ -99,14 +99,14 @@ def test_panel_login_and_pages(server):
     with httpx.Client(base_url=server, follow_redirects=True) as c:
         r = c.get("/")
         bad = c.post("/login", data={"username": "admin", "password": "nope", "csrf_token": _csrf(r.text)})
-        assert "Usuario o contraseña incorrectos" in bad.text
+        assert "Incorrect username or password" in bad.text
         ok = c.post("/login", data={"username": "admin", "password": "e2e-admin", "csrf_token": _csrf(bad.text)})
-        assert "Conexiones" in ok.text and 'id="app-search"' in ok.text
-        assert "/integrations/gmail" in ok.text and "Pronto" in ok.text
+        assert "Connections" in ok.text and 'id="app-search"' in ok.text
+        assert "/integrations/gmail" in ok.text and "Soon" in ok.text
 
         # LinkedIn está definido por variables de entorno: se muestra, pero no se edita ni se filtra el secret
         li = c.get("/settings/providers/linkedin").text
-        assert "Definida en el servidor" in li and 'name="client_secret"' not in li and "s3cr3t" not in li
+        assert "Defined on the server" in li and 'name="client_secret"' not in li and "s3cr3t" not in li
         # proveedor configurado: "+" va directo al login de LinkedIn
         assert 'href="/connect/linkedin?next=/"' in ok.text
         redirect = c.get("/connect/linkedin?next=/", follow_redirects=False)
@@ -120,7 +120,7 @@ def test_panel_login_and_pages(server):
         assert "/oauth/callback/google" in to_settings.text and 'type="password"' in to_settings.text
         saved = c.post("/settings/providers/google", data={"client_id": "gcid", "client_secret": "gsecret",
                                                             "csrf_token": _csrf(to_settings.text)})
-        assert saved.url.path == "/integrations/gmail" and "guardado" in saved.text
+        assert saved.url.path == "/integrations/gmail" and "saved (encrypted)" in saved.text
         assert "gsecret" not in c.get("/settings/providers/google").text  # el secret no se vuelve a mostrar
         go = c.get("/connect/gmail", follow_redirects=False)
         assert go.headers["location"].startswith("https://accounts.google.com/o/oauth2/v2/auth?")
@@ -132,10 +132,10 @@ def test_panel_login_and_pages(server):
         # datos públicos
         pub = c.get("/public")
         assert "Wikipedia" in pub.text and "/integrations/open_meteo" in pub.text
-        assert "conectores funcionan sin login" in ok.text
+        assert "connectors work without login" in ok.text
         wiki = c.get("/integrations/wikipedia").text
-        assert "no hace falta conectar nada" in wiki and "Cuentas conectadas" not in wiki
-        assert "/integrations/wikipedia" not in c.get("/").text.split("conectores funcionan sin login")[1]
+        assert "nothing to connect" in wiki and "Connected accounts" not in wiki
+        assert "/integrations/wikipedia" not in c.get("/").text.split("connectors work without login")[1]
 
         assert c.get("/settings").status_code == 200
         assert c.get("/logs").status_code == 200

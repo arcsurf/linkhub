@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 
 from ...core.errors import HubError
 from ...core.tenancy import current_tenant
+from ..i18n import N_
 from ..deps import flash, hub, render, require_login
 
 router = APIRouter()
@@ -26,6 +27,6 @@ async def composio_page(request: Request):
               "connected": f"cx_{t['slug']}" in connected} for t in h.composio_catalog.toolkits()]
     items.sort(key=lambda t: (not t["connected"], not t["available"], t["name"].lower()))
     if error:
-        flash(request, "error", f"No se pudo cargar el catálogo de Composio: {error}")
+        flash(request, "error", N_("Could not load the Composio catalog: {error}"), error=error)
     return render(request, "composio.html", active="composio", items=items, enabled=h.composio.enabled(),
                   available=sum(1 for i in items if i["available"]))

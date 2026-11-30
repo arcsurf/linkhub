@@ -1,54 +1,54 @@
 {% extends "base.html" %}
-{% block title %}Instalar · LinkHub{% endblock %}
-{% block topbar %}<span class="title">Instalar</span>{% endblock %}
+{% block title %}{{ _("Install") }} · LinkHub{% endblock %}
+{% block topbar %}<span class="title">{{ _("Install") }}</span>{% endblock %}
 {% block content %}
-<h1>Conectar un cliente MCP</h1>
-<p class="muted">LinkHub expone un servidor MCP (streamable HTTP) en <code>{{ mcp_url }}</code>. Autenticá cada cliente con una API key en el header <code>x-linkhub-api-key</code> (también se acepta <code>Authorization: Bearer</code>). Elegí tu cliente y copiá la configuración.</p>
+<h1>{{ _("Connect an MCP client") }}</h1>
+<p class="muted">{{ _h("LinkHub exposes an MCP server (streamable HTTP) at <code>{url}</code>. Authenticate each client with an API key in the <code>x-linkhub-api-key</code> header (<code>Authorization: Bearer</code> is also accepted). Pick your client and copy the configuration.", url=mcp_url) }}</p>
 
-{% if not new_key %}<p class="muted small">Las recetas muestran <code>&lt;API_KEY&gt;</code>: <a href="#keys">creá una API key</a> y vuelven a aparecer con la clave ya puesta (una sola vez).</p>{% endif %}
+{% if not new_key %}<p class="muted small">{{ _h('The recipes show <code>&lt;API_KEY&gt;</code>: <a href="#keys">create an API key</a> and they reappear with the key filled in (only once).') }}</p>{% endif %}
 
-<div class="row client-filter" role="toolbar" aria-label="Filtrar clientes">
-  <input id="client-search" type="search" placeholder="Buscar cliente (Cursor, VS Code, Codex…)" aria-label="Buscar cliente">
-  <button class="btn secondary sm" type="button" data-kind="">Todos ({{ clients|length }})</button>
-  {% for k in kinds %}<button class="btn secondary sm" type="button" data-kind="{{ k }}">{{ k }}</button>{% endfor %}
+<div class="row client-filter" role="toolbar" aria-label="{{ _('Filter clients') }}">
+  <input id="client-search" type="search" placeholder="{{ _('Search client (Cursor, VS Code, Codex…)') }}" aria-label="{{ _('Search client') }}">
+  <button class="btn secondary sm" type="button" data-kind="">{{ _("All ({n})", n=clients|length) }}</button>
+  {% for k in kinds %}<button class="btn secondary sm" type="button" data-kind="{{ k }}">{{ _(k) }}</button>{% endfor %}
 </div>
 
 <div class="stack" id="clients">
 {% for c in clients %}
 <details class="panel client" id="client-{{ c.id }}" data-kind="{{ c.kind }}" data-name="{{ c.name|lower }} {{ c.id }}"{% if c.open %} open{% endif %}>
-  <summary><strong>{{ c.name }}</strong> <span class="badge">{{ c.kind }}</span></summary>
+  <summary><strong>{{ _(c.name) }}</strong> <span class="badge">{{ _(c.kind) }}</span></summary>
   <div class="stack">
-    <p class="muted small">{{ c.where }}</p>
+    <p class="muted small">{{ _(c.where) }}</p>
     {% for sn in c.snippets %}
-    {% if c.snippets|length > 1 %}<p class="small"><strong>{{ sn.label }}</strong></p>{% endif %}
-    <div class="pre-wrap"><pre id="cfg-{{ c.id }}-{{ loop.index }}" data-lang="{{ sn.lang }}">{{ sn.code }}</pre><button class="btn secondary sm" type="button" data-copy="cfg-{{ c.id }}-{{ loop.index }}">Copiar</button></div>
+    {% if c.snippets|length > 1 %}<p class="small"><strong>{{ _(sn.label) }}</strong></p>{% endif %}
+    <div class="pre-wrap"><pre id="cfg-{{ c.id }}-{{ loop.index }}" data-lang="{{ sn.lang }}">{{ sn.code }}</pre><button class="btn secondary sm" type="button" data-copy="cfg-{{ c.id }}-{{ loop.index }}">{{ _("Copy") }}</button></div>
     {% endfor %}
-    {% for n in c.notes %}<p class="muted small">{{ n }}</p>{% endfor %}
+    {% for n in c.notes %}<p class="muted small">{{ _(n) }}</p>{% endfor %}
   </div>
 </details>
 {% endfor %}
 </div>
-<p class="muted small">Si el panel usa la CA interna de Caddy, el equipo del cliente tiene que confiar en ese certificado.</p>
-<p class="muted small">{{ unsupported_note }}</p>
+<p class="muted small">{{ _("If the panel uses Caddy's internal CA, the client machine has to trust that certificate.") }}</p>
+<p class="muted small">{{ _(unsupported_note) }}</p>
 
 <h2 id="keys">API keys</h2>
 {% if new_key %}
-<div class="flash ok">Copiá la clave ahora: no se vuelve a mostrar (en la base solo queda su hash).</div>
-<div class="copy-field"><code id="new-key">{{ new_key }}</code><button class="btn" type="button" data-copy="new-key">Copiar</button></div>
+<div class="flash ok">{{ _("Copy the key now: it will not be shown again (only its hash is stored).") }}</div>
+<div class="copy-field"><code id="new-key">{{ new_key }}</code><button class="btn" type="button" data-copy="new-key">{{ _("Copy") }}</button></div>
 <p></p>
 {% endif %}
 <div class="panel flush">
   <div class="table-scroll"><table>
-    <tr><th>Nombre</th><th>Prefijo</th><th>Último uso</th><th>Estado</th><th></th></tr>
+    <tr><th>{{ _("Name") }}</th><th>{{ _("Prefix") }}</th><th>{{ _("Last used") }}</th><th>{{ _("Status") }}</th><th></th></tr>
     {% for k in keys %}
     <tr>
       <td>{{ k.name }}</td>
       <td><code>{{ k.prefix }}…</code></td>
       <td class="muted">{{ k.last_used_at | ago }}</td>
-      <td>{% if k.revoked_at %}<span class="badge">Revocada</span>{% else %}<span class="badge ok">Activa</span>{% endif %}</td>
+      <td>{% if k.revoked_at %}<span class="badge">{{ _("Revoked") }}</span>{% else %}<span class="badge ok">{{ _("Active") }}</span>{% endif %}</td>
       <td class="actions">{% if not k.revoked_at %}
-        <form method="post" action="/install/keys/{{ k.id }}/revoke" data-confirm="¿Revocar esta API key? Los clientes que la usan pierden acceso.">
-          <input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn danger sm" type="submit">Revocar</button>
+        <form method="post" action="/install/keys/{{ k.id }}/revoke" data-confirm="{{ _('Revoke this API key? Clients using it lose access.') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn danger sm" type="submit">{{ _("Revoke") }}</button>
         </form>{% endif %}</td>
     </tr>
     {% endfor %}
@@ -56,8 +56,8 @@
 </div>
 <form class="row" method="post" action="/install/keys">
   <input type="hidden" name="csrf_token" value="{{ csrf }}">
-  <input name="name" placeholder="Nombre de la clave (p. ej. Hermes laptop)" maxlength="200" aria-label="Nombre de la clave">
-  <button class="btn" type="submit">Crear API key</button>
+  <input name="name" placeholder="{{ _('Key name (e.g. Hermes laptop)') }}" maxlength="200" aria-label="{{ _('Key name') }}">
+  <button class="btn" type="submit">{{ _("Create API key") }}</button>
 </form>
-{% if user and user.tenant_id == "default" %}<p class="muted small">La clave de <code>LINKHUB_API_KEY</code> del <code>.env</code> se registra sola. Si la revocás, se vuelve a activar solo al cambiarla en el <code>.env</code>.</p>{% endif %}
+{% if user and user.tenant_id == "default" %}<p class="muted small">{{ _h("The <code>LINKHUB_API_KEY</code> key from the <code>.env</code> registers itself. If you revoke it, it is only reactivated when you change it in the <code>.env</code>.") }}</p>{% endif %}
 {% endblock %}

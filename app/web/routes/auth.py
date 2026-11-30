@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse
 from ...core.crypto import password_problem
 from ...core.mailer import MailError
 from ..deps import check_csrf, flash, hub, logged_in, render, settings, start_session
+from ..i18n import COOKIE, N_, normalize
 
 log = logging.getLogger("linkhub")
 router = APIRouter()
@@ -20,8 +21,7 @@ WINDOW = 300
 RESET_PER_HOUR = 3        # correos de recuperación por cuenta y por hora
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,39}$")
-GENERIC_RESET_MSG = ("Si el dato corresponde a una cuenta con email registrado, te mandamos un link para elegir "
-                     "una contraseña nueva. Vence en 30 minutos.")
+GENERIC_RESET_MSG = N_("If that matches an account with a registered email, we sent you a link to choose a new password. It expires in 30 minutes.")
 
 
 def _ip(request: Request) -> str:
@@ -44,14 +44,14 @@ async def login(request: Request, username: str = Form(""), password: str = Form
     repo = hub(request).repo
     ip, ukey = "ip:" + _ip(request), "user:" + username.strip().lower()[:58]
     if repo.login_failures(ip, WINDOW) >= MAX_FAILURES or repo.login_failures(ukey, WINDOW) >= MAX_FAILURES:
-        flash(request, "error", "Demasiados intentos fallidos. Esperá 5 minutos.")
+        flash(request, "error", N_("Too many failed attempts. Wait 5 minutes."))
         return RedirectResponse("/login", status_code=303)
     user = repo.authenticate(username, password) if check_csrf(request, csrf_token) and username and password \
         else None
     if not user:
         repo.record_login_failure(ip, WINDOW)
         repo.record_login_failure(ukey, WINDOW)
-        flash(request, "error", "Usuario o contraseña incorrectos")
+        flash(request, "error", N_("Incorrect username or password"))
         return RedirectResponse("/login", status_code=303)
     repo.clear_login_failures(ip)
     repo.clear_login_failures(ukey)
@@ -91,11 +91,10 @@ async def forgot(request: Request, login: str = Form(""), csrf_token: str = Form
     h = hub(request)
     ip = "reset-ip:" + _ip(request)
     if not check_csrf(request, csrf_token):
-        flash(request, "error", "La sesión del formulario venció; probá de nuevo")
+        flash(request, "error", N_("The form session expired; please try again"))
         return RedirectResponse("/forgot", status_code=303)
     if not h.mailer.enabled:
-        flash(request, "error", "La recuperación por email no está configurada. Pedile a un administrador que "
-                                "te mande el link o te cambie la contraseña.")
+        flash(request, "error", N_("Email recovery is not configured. Ask an administrator to send you the link or change your password."))
         return RedirectResponse("/forgot", status_code=303)
     if h.repo.login_failures(ip, 3600) >= 10:
         flash(request, "ok", GENERIC_RESET_MSG)
@@ -121,7 +120,7 @@ async def forgot(request: Request, login: str = Form(""), csrf_token: str = Form
 async def reset_form(request: Request, token: str):
     user = hub(request).repo.peek_password_reset(token)
     if not user:
-        flash(request, "error", "El link venció o ya se usó. Pedí uno nuevo.")
+        flash(request, "error", N_("The link expired or was already used. Request a new one."))
         return RedirectResponse("/forgot", status_code=303)
     return render(request, "reset.html", token=token, username=user["username"])
 
@@ -132,22 +131,22 @@ async def reset(request: Request, token: str, password: str = Form(""), password
     h = hub(request)
     user = h.repo.peek_password_reset(token)
     if not user:
-        flash(request, "error", "El link venció o ya se usó. Pedí uno nuevo.")
+        flash(request, "error", N_("The link expired or was already used. Request a new one."))
         return RedirectResponse("/forgot", status_code=303)
-    problem = (None if check_csrf(request, csrf_token) else "La sesión del formulario venció; probá de nuevo") \
-        or (None if password == password2 else "Las contraseñas no coinciden") \
+    problem = (None if check_csrf(request, csrf_token) else N_("The form session expired; please try again")) \
+        or (None if password == password2 else N_("Passwords do not match")) \
         or password_problem(password, user["username"])
     if problem:
         flash(request, "error", problem)
         return RedirectResponse(f"/reset/{token}", status_code=303)
     user = h.repo.consume_password_reset(token, password)
     if not user:
-        flash(request, "error", "El link venció o ya se usó. Pedí uno nuevo.")
+        flash(request, "error", N_("The link expired or was already used. Request a new one."))
         return RedirectResponse("/forgot", status_code=303)
     request.app.state.tenant_mw_invalidate()     # cierra las sesiones abiertas con la contraseña anterior
     await notify_password_changed(request, user)
     request.session.clear()
-    flash(request, "ok", "Listo: ya podés ingresar con tu contraseña nueva.")
+    flash(request, "ok", N_("Done: you can now sign in with your new password."))
     return RedirectResponse("/login", status_code=303)
 
 
@@ -175,13 +174,13 @@ async def signup_form(request: Request):
 def validate_new_user(repo, username: str, email: str, password: str, password2: str | None = None) -> str | None:
     username, email = username.strip().lower(), email.strip().lower()
     if not USERNAME_RE.match(username):
-        return "El usuario tiene que tener de 3 a 40 caracteres: letras minúsculas, números, punto, guion o guion bajo"
+        return N_("The username must be 3 to 40 characters: lowercase letters, numbers, dot, hyphen or underscore")
     if repo.username_taken(username):
-        return "Ese usuario ya existe"
+        return N_("That username already exists")
     if not EMAIL_RE.match(email):
-        return "El email no es válido"
+        return N_("The email is not valid")
     if password2 is not None and password != password2:
-        return "Las contraseñas no coinciden"
+        return N_("Passwords do not match")
     return password_problem(password, username)
 
 
@@ -192,8 +191,8 @@ async def signup(request: Request, organization: str = Form(""), username: str =
     if not s.allow_signup:
         return RedirectResponse("/login", status_code=303)
     ip = "signup-ip:" + _ip(request)
-    problem = (None if check_csrf(request, csrf_token) else "La sesión del formulario venció; probá de nuevo") \
-        or ("Demasiados registros desde tu red; probá más tarde" if repo.login_failures(ip, 3600) >= 5 else None) \
+    problem = (None if check_csrf(request, csrf_token) else N_("The form session expired; please try again")) \
+        or (N_("Too many sign-ups from your network; try again later") if repo.login_failures(ip, 3600) >= 5 else None) \
         or validate_new_user(repo, username, email, password, password2)
     if problem:
         flash(request, "error", problem)
@@ -202,5 +201,17 @@ async def signup(request: Request, organization: str = Form(""), username: str =
     tenant_id = repo.create_tenant(organization or username)
     uid = repo.create_user(tenant_id, username, email, password)
     start_session(request, repo.get_user(uid))
-    flash(request, "ok", "Cuenta creada. Tus credenciales se cifran con una clave propia de tu espacio.")
+    flash(request, "ok", N_("Account created. Your credentials are encrypted with your space's own key."))
     return RedirectResponse("/", status_code=303)
+
+
+# ---------------------------------------------------------------------- idioma del panel
+@router.get("/lang")
+async def set_language(request: Request, code: str = "", next: str = "/"):
+    """Guarda el idioma en una cookie (vale también antes de ingresar) y vuelve a la página."""
+    resp = RedirectResponse(_safe_next(next), status_code=303)
+    lang = normalize(code)
+    if lang:
+        resp.set_cookie(COOKIE, lang, max_age=365 * 86400, samesite="lax", httponly=True,
+                        secure=settings(request).https)
+    return resp

@@ -73,17 +73,17 @@ def test_each_tenant_has_its_own_key(env):
 def test_login_with_username_and_lockout(env):
     _, app = env
     with TestClient(app, base_url=BASE) as c:
-        assert "Usuario o email" in c.get("/").text          # sin sesión → formulario de login
-        assert "Usuario o contraseña incorrectos" in login(c, "admin", "mala-clave").text
-        assert "Usuario o contraseña incorrectos" in login(c, "nadie", "admin-pass").text
+        assert "Username or email" in c.get("/").text          # sin sesión → formulario de login
+        assert "Incorrect username or password" in login(c, "admin", "mala-clave").text
+        assert "Incorrect username or password" in login(c, "nadie", "admin-pass").text
         ok = login(c, "admin", "admin-pass")
-        assert "Conexiones" in ok.text and "Usuarios" in ok.text
-        assert "Mi cuenta" in c.get("/account").text
+        assert "Connections" in ok.text and "Users" in ok.text
+        assert "My account" in c.get("/account").text
         post(c, "/logout", {})
-        assert "Usuario o email" in c.get("/").text
+        assert "Username or email" in c.get("/").text
         for _ in range(5):
             login(c, "admin", "mala-clave")
-        assert "Demasiados intentos" in login(c, "admin", "admin-pass").text
+        assert "Too many failed attempts" in login(c, "admin", "admin-pass").text
 
 
 def test_admin_creates_client_and_spaces_are_isolated(env):
@@ -94,7 +94,7 @@ def test_admin_creates_client_and_spaces_are_isolated(env):
         login(admin, "admin", "admin-pass")
         r = post(admin, "/users", {"tenant_mode": "new", "organization": "Acme S.A.", "username": "acme",
                                    "email": "ops@acme.test", "password": "clave-de-acme-1"}, "/users")
-        assert "Usuario acme creado" in r.text and "Acme S.A." in r.text
+        assert "User acme created" in r.text and "Acme S.A." in r.text
         acme = hub.repo.find_user("acme")
         assert acme["tenant_id"] not in (DEFAULT_TENANT,) and not acme["is_admin"]
 
@@ -110,8 +110,8 @@ def test_admin_creates_client_and_spaces_are_isolated(env):
         # deshabilitar el espacio corta la sesión y la API key
         post(admin, f"/tenants/{acme['tenant_id']}/toggle", {}, "/users")
         assert hub.repo.resolve_api_key(key) is None
-        assert "Usuario o email" in client.get("/").text
-        assert "Usuario o contraseña incorrectos" in login(client, "acme", "clave-de-acme-1").text
+        assert "Username or email" in client.get("/").text
+        assert "Incorrect username or password" in login(client, "acme", "clave-de-acme-1").text
 
 
 def test_password_recovery_by_email(env):
@@ -120,29 +120,29 @@ def test_password_recovery_by_email(env):
     with TestClient(app, base_url=BASE) as c:
         other = TestClient(app, base_url=BASE)  # segunda sesión (sin lifespan: el MCP corre una sola vez)
         login(other, "admin", "admin-pass")                  # sesión abierta en otro dispositivo
-        assert "Conexiones" in other.get("/").text
+        assert "Connections" in other.get("/").text
 
         r = post(c, "/forgot", {"login": "no-existe@example.com"}, "/forgot")
-        assert "te mandamos un link" in r.text and mails == []   # misma respuesta, sin correo
+        assert "we sent you a link" in r.text and mails == []   # misma respuesta, sin correo
 
         r = post(c, "/forgot", {"login": "admin@example.com"}, "/forgot")
-        assert "te mandamos un link" in r.text and len(mails) == 1
+        assert "we sent you a link" in r.text and len(mails) == 1
         assert mails[0]["to"] == "admin@example.com"
         link = re.search(r"https://linkhub\.test(/reset/\S+)", mails[0]["text"]).group(1)
 
         form = c.get(link)
-        assert "Nueva contraseña" in form.text and "admin" in form.text
+        assert "New password" in form.text and "admin" in form.text
         bad = c.post(link, data={"password": "corta", "password2": "corta", "csrf_token": _csrf(form.text)})
-        assert "al menos 10" in bad.text
+        assert "at least 10" in bad.text
         ok = c.post(link, data={"password": "nueva-clave-segura", "password2": "nueva-clave-segura",
                                 "csrf_token": _csrf(c.get(link).text)})
-        assert "ya podés ingresar" in ok.text
+        assert "you can now sign in" in ok.text
         assert "tu contraseña cambió" in mails[-1]["subject"]
 
-        assert "Usuario o email" in other.get("/").text              # la otra sesión se cerró
-        assert "El link venció o ya se usó" in c.get(link).text      # un solo uso
-        assert "Usuario o contraseña incorrectos" in login(c, "admin", "admin-pass").text
-        assert "Conexiones" in login(c, "admin", "nueva-clave-segura").text
+        assert "Username or email" in other.get("/").text              # la otra sesión se cerró
+        assert "The link expired or was already used" in c.get(link).text      # un solo uso
+        assert "Incorrect username or password" in login(c, "admin", "admin-pass").text
+        assert "Connections" in login(c, "admin", "nueva-clave-segura").text
 
 
 def test_reset_links_are_rate_limited_and_expire(env):
@@ -161,14 +161,14 @@ def test_change_own_password_and_email(env):
         login(other, "admin", "admin-pass")
         r = post(c, "/account/password", {"current": "mala", "password": "x" * 12, "password2": "x" * 12},
                  "/account")
-        assert "La contraseña actual no es correcta" in r.text
+        assert "The current password is not correct" in r.text
         r = post(c, "/account/password", {"current": "admin-pass", "password": "otra-clave-123",
                                           "password2": "otra-clave-123"}, "/account")
-        assert "Contraseña actualizada" in r.text
-        assert "Mi cuenta" in c.get("/account").text                # esta sesión sigue
-        assert "Usuario o email" in other.get("/").text              # la otra no
+        assert "Password updated" in r.text
+        assert "My account" in c.get("/account").text                # esta sesión sigue
+        assert "Username or email" in other.get("/").text              # la otra no
         r = post(c, "/account/email", {"email": "nuevo@example.com", "current": "otra-clave-123"}, "/account")
-        assert "Email actualizado" in r.text and hub.repo.find_user("admin")["email"] == "nuevo@example.com"
+        assert "Email updated" in r.text and hub.repo.find_user("admin")["email"] == "nuevo@example.com"
 
 
 def test_admin_invite_sends_link_and_last_admin_is_protected(env):
@@ -177,15 +177,15 @@ def test_admin_invite_sends_link_and_last_admin_is_protected(env):
         login(c, "admin", "admin-pass")
         r = post(c, "/users", {"tenant_mode": "existing", "tenant_id": DEFAULT_TENANT, "username": "maria",
                                "email": "maria@example.com", "send_link": "1"}, "/users")
-        assert "le mandamos a maria@example.com" in r.text
+        assert "we sent maria@example.com" in r.text
         assert hub.mailer.sent[-1]["to"] == "maria@example.com" and "/reset/" in hub.mailer.sent[-1]["text"]
         assert hub.repo.find_user("maria")["tenant_id"] == DEFAULT_TENANT
         me = hub.repo.find_user("admin")
         r = post(c, f"/users/{me['id']}/toggle", {}, "/users")
-        assert "No podés deshabilitar tu propio usuario" in r.text
+        assert "You cannot disable your own user" in r.text
         r = post(c, "/users", {"tenant_mode": "new", "username": "Mal Nombre!", "email": "x@x.io",
                                "password": "clave-larga-1"}, "/users")
-        assert "El usuario tiene que tener" in r.text
+        assert "The username must be 3 to 40" in r.text
 
 
 def test_signup_only_when_enabled(settings):
@@ -198,7 +198,7 @@ def test_signup_only_when_enabled(settings):
         r = c.post("/signup", data={"organization": "Lab", "username": "lab", "email": "lab@example.com",
                                     "password": "clave-del-lab", "password2": "clave-del-lab",
                                     "csrf_token": _csrf(page.text)})
-        assert "Cuenta creada" in r.text
+        assert "Account created" in r.text
         lab = hub.repo.find_user("lab")
         assert lab["tenant_id"] != DEFAULT_TENANT and not lab["is_admin"]
 
@@ -249,7 +249,7 @@ def test_only_admins_change_platform_settings(env):
                                "email": "ops@acme.test", "password": "clave-de-acme-1"}, "/users")
         login(client, "acme", "clave-de-acme-1")
         page = client.get("/settings/providers/google")
-        assert page.status_code == 200 and "Solo un administrador" in page.text
+        assert page.status_code == 200 and "Only an administrator" in page.text
         assert 'name="client_secret"' not in page.text
         token = _csrf(page.text)
         for url, data in [("/settings/providers/google", {"client_id": "evil", "client_secret": "x"}),

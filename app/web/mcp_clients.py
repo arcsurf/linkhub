@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 
+from .i18n import N_
+
 HEADER = "x-linkhub-api-key"
 
 
@@ -23,8 +25,8 @@ class Snippet:
 class McpClient:
     id: str
     name: str
-    kind: str  # Agente | Escritorio | Editor/IDE | Terminal | Herramienta
-    where: str  # dónde va la configuración
+    kind: str  # Agent | Desktop | Editor/IDE | Terminal | Tool (en inglés: el panel los traduce)
+    where: str  # dónde va la configuración (en inglés, se traduce)
     snippets: list[Snippet]
     notes: list[str] = field(default_factory=list)
     open: bool = False  # desplegado por defecto
@@ -41,11 +43,10 @@ def _q(s: str) -> str:
 
 def build_clients(url: str, key: str) -> list[McpClient]:
     h = {HEADER: key}
-    node_ca = ("Si el panel usa la CA interna de Caddy, exportá NODE_EXTRA_CA_CERTS=/ruta/a/root.crt antes de abrir "
-               "el cliente (o confiá el certificado en el sistema).")
+    node_ca = N_("If the panel uses Caddy's internal CA, export NODE_EXTRA_CA_CERTS=/path/to/root.crt before opening the client (or trust the certificate system-wide).")
     return [
         McpClient(
-            "hermes", "Hermes Agent", "Agente", "~/.hermes/config.yaml, bajo mcp_servers", open=True,
+            "hermes", "Hermes Agent", "Agent", N_("~/.hermes/config.yaml, under mcp_servers"), open=True,
             snippets=[Snippet("config.yaml", "\n".join([
                 "mcp_servers:",
                 "  linkhub:",
@@ -55,53 +56,51 @@ def build_clients(url: str, key: str) -> list[McpClient]:
                 "    timeout: 180",
                 "    connect_timeout: 60",
             ]), "yaml")],
-            notes=["Después ejecutá /reload-mcp (o reiniciá el gateway)."],
+            notes=[N_("Then run /reload-mcp (or restart the gateway).")],
         ),
         McpClient(
-            "claude-code", "Claude Code", "Terminal", "Comando de una línea (alcance de usuario)", open=True,
+            "claude-code", "Claude Code", "Terminal", N_("One-line command (user scope)"), open=True,
             snippets=[Snippet("Terminal",
                               f"claude mcp add --transport http --scope user linkhub {url} "
                               f"--header {_q(HEADER + ': ' + key)}", "shell")],
-            notes=["Verificalo con `claude mcp list` o con /mcp dentro de una sesión.",
-                   "Sin --scope user queda solo para el proyecto actual."],
+            notes=[N_("Check it with `claude mcp list` or with /mcp inside a session."),
+                   N_("Without --scope user it only applies to the current project.")],
         ),
         McpClient(
-            "claude-desktop", "Claude Desktop", "Escritorio",
-            "claude_desktop_config.json — Configuración → Desarrollador → Editar configuración",
+            "claude-desktop", "Claude Desktop", "Desktop",
+            N_("claude_desktop_config.json — Settings → Developer → Edit Config"),
             snippets=[Snippet("claude_desktop_config.json", _j({"mcpServers": {"linkhub": {
                 "command": "npx",
                 "args": ["-y", "mcp-remote", url, "--header", f"{HEADER}:${{LINKHUB_KEY}}"],
                 "env": {"LINKHUB_KEY": key},
             }}}))],
-            notes=["Claude Desktop solo acepta servidores remotos con OAuth desde \"Conectores\"; con API key se "
-                   "usa el puente mcp-remote (necesita Node.js 18+).",
-                   "La clave va en env y sin espacio después de los dos puntos: así se evita un bug de Windows "
-                   "con los argumentos.",
-                   "Reiniciá Claude Desktop por completo después de guardar.",
+            notes=[N_("Claude Desktop only accepts remote servers with OAuth from \"Connectors\"; with an API key, the mcp-remote bridge is used (needs Node.js 18+)."),
+                   N_("The key goes in env and with no space after the colon: this avoids a Windows bug with the arguments."),
+                   N_("Fully restart Claude Desktop after saving."),
                    node_ca],
         ),
         McpClient(
             "cursor", "Cursor", "Editor/IDE",
-            "~/.cursor/mcp.json (global) o .cursor/mcp.json (proyecto)",
+            N_("~/.cursor/mcp.json (global) or .cursor/mcp.json (project)"),
             snippets=[Snippet("mcp.json", _j({"mcpServers": {"linkhub": {"url": url, "headers": h}}}))],
-            notes=["Revisalo en Settings → MCP: tiene que aparecer en verde con las herramientas linkhub_*."],
+            notes=[N_("Check it in Settings → MCP: it must show up green with the linkhub_* tools.")],
         ),
         McpClient(
             "vscode", "VS Code (GitHub Copilot)", "Editor/IDE",
-            ".vscode/mcp.json en el proyecto, o MCP: Open User Configuration",
+            N_(".vscode/mcp.json in the project, or MCP: Open User Configuration"),
             snippets=[
                 Snippet(".vscode/mcp.json", _j({"servers": {"linkhub": {"type": "http", "url": url,
                                                                          "headers": h}}})),
-                Snippet("O desde la terminal", "code --add-mcp " + _q(json.dumps(
+                Snippet(N_("Or from the terminal"), "code --add-mcp " + _q(json.dumps(
                     {"name": "linkhub", "type": "http", "url": url, "headers": h})), "shell"),
             ],
-            notes=["Usalo desde el chat de Copilot en modo Agent."],
+            notes=[N_("Use it from Copilot chat in Agent mode.")],
         ),
         McpClient(
             "windsurf", "Windsurf", "Editor/IDE", "~/.codeium/windsurf/mcp_config.json",
             snippets=[Snippet("mcp_config.json", _j({"mcpServers": {"linkhub": {"serverUrl": url,
                                                                                "headers": h}}}))],
-            notes=["Ojo: Windsurf usa serverUrl, no url. Después tocá Refresh en el panel MCP de Cascade."],
+            notes=[N_("Note: Windsurf uses serverUrl, not url. Then press Refresh in Cascade's MCP panel.")],
         ),
         McpClient(
             "codex", "OpenAI Codex (CLI e IDE)", "Terminal", "~/.codex/config.toml",
@@ -111,26 +110,25 @@ def build_clients(url: str, key: str) -> list[McpClient]:
                 f"http_headers = {{ {_q(HEADER)} = {_q(key)} }}",
                 "tool_timeout_sec = 180",
             ]), "toml")],
-            notes=["La extensión de Codex para VS Code usa el mismo archivo.",
-                   "Para no dejar la clave en el archivo: env_http_headers = { \"x-linkhub-api-key\" = "
-                   "\"LINKHUB_KEY\" } y exportá LINKHUB_KEY."],
+            notes=[N_("The Codex extension for VS Code uses the same file."),
+                   N_("To keep the key out of the file: env_http_headers = { \"x-linkhub-api-key\" = \"LINKHUB_KEY\" } and export LINKHUB_KEY.")],
         ),
         McpClient(
-            "gemini", "Gemini CLI", "Terminal", "~/.gemini/settings.json (o .gemini/settings.json del proyecto)",
+            "gemini", "Gemini CLI", "Terminal", N_("~/.gemini/settings.json (or the project's .gemini/settings.json)"),
             snippets=[
                 Snippet("settings.json", _j({"mcpServers": {"linkhub": {"httpUrl": url, "headers": h,
                                                                          "timeout": 180000}}})),
-                Snippet("O desde la terminal",
+                Snippet(N_("Or from the terminal"),
                         f"gemini mcp add --transport http --scope user linkhub {url} "
                         f"--header {_q(HEADER + ': ' + key)}", "shell"),
             ],
-            notes=["Gemini CLI usa httpUrl para streamable HTTP (url es para SSE). Revisalo con /mcp."],
+            notes=[N_("Gemini CLI uses httpUrl for streamable HTTP (url is for SSE). Check it with /mcp.")],
         ),
         McpClient(
-            "zed", "Zed", "Editor/IDE", "~/.config/zed/settings.json, dentro de context_servers",
+            "zed", "Zed", "Editor/IDE", N_("~/.config/zed/settings.json, inside context_servers"),
             snippets=[Snippet("settings.json", _j({"context_servers": {"linkhub": {"url": url,
                                                                                   "headers": h}}}))],
-            notes=["Fusioná el bloque con tu settings.json existente; el estado aparece en el panel del Agente."],
+            notes=[N_("Merge the block into your existing settings.json; the status shows up in the Agent panel.")],
         ),
         McpClient(
             "cline", "Cline", "Editor/IDE", "Cline → MCP Servers → Configure → cline_mcp_settings.json",
@@ -138,7 +136,7 @@ def build_clients(url: str, key: str) -> list[McpClient]:
                 "type": "streamableHttp", "url": url, "headers": h, "disabled": False, "timeout": 180}}}))],
         ),
         McpClient(
-            "roo", "Roo Code", "Editor/IDE", ".roo/mcp.json (proyecto) o Settings → MCP → Edit Global MCP",
+            "roo", "Roo Code", "Editor/IDE", N_(".roo/mcp.json (project) or Settings → MCP → Edit Global MCP"),
             snippets=[Snippet("mcp.json", _j({"mcpServers": {"linkhub": {
                 "type": "streamable-http", "url": url, "headers": h}}}))],
         ),
@@ -156,15 +154,15 @@ def build_clients(url: str, key: str) -> list[McpClient]:
                 "      headers:",
                 f"        {HEADER}: {_q(key)}",
             ]), "yaml")],
-            notes=["Las herramientas MCP solo se usan en modo Agent."],
+            notes=[N_("MCP tools are only used in Agent mode.")],
         ),
         McpClient(
-            "opencode", "OpenCode", "Terminal", "opencode.json (proyecto) o ~/.config/opencode/opencode.json",
+            "opencode", "OpenCode", "Terminal", N_("opencode.json (project) or ~/.config/opencode/opencode.json"),
             snippets=[Snippet("opencode.json", _j({"$schema": "https://opencode.ai/config.json", "mcp": {
                 "linkhub": {"type": "remote", "url": url, "headers": h, "enabled": True}}}))],
         ),
         McpClient(
-            "goose", "Goose", "Agente", "~/.config/goose/config.yaml, bajo extensions",
+            "goose", "Goose", "Agent", N_("~/.config/goose/config.yaml, under extensions"),
             snippets=[Snippet("config.yaml", "\n".join([
                 "extensions:",
                 "  linkhub:",
@@ -176,30 +174,28 @@ def build_clients(url: str, key: str) -> list[McpClient]:
                 f"      {HEADER}: {_q(key)}",
                 "    timeout: 300",
             ]), "yaml")],
-            notes=["También se puede cargar con `goose configure` → Add Extension → Remote Extension "
-                   "(Streamable HTTP)."],
+            notes=[N_("It can also be added with `goose configure` → Add Extension → Remote Extension (Streamable HTTP).")],
         ),
         McpClient(
-            "lmstudio", "LM Studio", "Escritorio", "Program → Install → Edit mcp.json",
+            "lmstudio", "LM Studio", "Desktop", "Program → Install → Edit mcp.json",
             snippets=[Snippet("mcp.json", _j({"mcpServers": {"linkhub": {"url": url, "headers": h}}}))],
-            notes=["Requiere LM Studio 0.3.17 o superior y un modelo con soporte de herramientas."],
+            notes=[N_("Requires LM Studio 0.3.17 or later and a model with tool support.")],
         ),
         McpClient(
-            "mcp-remote", "Cualquier cliente solo stdio (puente mcp-remote)", "Herramienta",
-            "Para clientes que solo saben lanzar comandos locales",
-            snippets=[Snippet("Comando del servidor",
+            "mcp-remote", N_("Any stdio-only client (mcp-remote bridge)"), "Tool",
+            N_("For clients that can only launch local commands"),
+            snippets=[Snippet(N_("Server command"),
                               f"npx -y mcp-remote {url} --header {_q(HEADER + ':' + key)}", "shell")],
-            notes=["Usalo como command/args en cualquier cliente con soporte de stdio.", node_ca],
+            notes=[N_("Use it as command/args in any client with stdio support."), node_ca],
         ),
         McpClient(
-            "inspector", "MCP Inspector (para probar)", "Herramienta", "Interfaz web local de depuración",
+            "inspector", N_("MCP Inspector (for testing)"), "Tool", N_("Local web debugging interface"),
             snippets=[Snippet("Terminal", "npx @modelcontextprotocol/inspector", "shell")],
-            notes=[f"Transport: Streamable HTTP · URL: {url} · en Authentication agregá el header "
-                   f"{HEADER} con tu API key. Ideal para ver las herramientas y probar llamadas."],
+            notes=[N_("Transport: Streamable HTTP · URL: the MCP URL above · under Authentication add the x-linkhub-api-key header with your API key. Ideal for browsing the tools and testing calls.")],
         ),
         McpClient(
-            "python", "Python (SDK oficial de MCP)", "Herramienta", "Para scripts y agentes propios",
-            snippets=[Snippet("cliente.py", "\n".join([
+            "python", N_("Python (official MCP SDK)"), "Tool", N_("For your own scripts and agents"),
+            snippets=[Snippet("client.py", "\n".join([
                 "import asyncio",
                 "from mcp import ClientSession",
                 "from mcp.client.streamable_http import streamablehttp_client",
@@ -217,5 +213,4 @@ def build_clients(url: str, key: str) -> list[McpClient]:
     ]
 
 
-UNSUPPORTED_NOTE = ("ChatGPT (conectores/Developer mode) y los conectores web de Claude.ai necesitan una URL pública "
-                    "con OAuth: no funcionan con API key ni con un dominio interno como este.")
+UNSUPPORTED_NOTE = N_("ChatGPT (connectors/Developer mode) and Claude.ai web connectors need a public URL with OAuth: they do not work with an API key or with an internal domain like this one.")

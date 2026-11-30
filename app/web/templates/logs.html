@@ -1,42 +1,42 @@
 {% extends "base.html" %}
-{% block title %}Registros · LinkHub{% endblock %}
+{% block title %}{{ _("Logs") }} · LinkHub{% endblock %}
 {% block topbar %}
-<span class="title">Registros</span>
+<span class="title">{{ _("Logs") }}</span>
 <span class="right">
   <span class="badge ok">{{ stats.get('succeeded', 0) }} OK</span>
-  <span class="badge err">{{ stats.get('failed', 0) }} con error</span>
-  <span class="muted small">últimos 7 días</span>
+  <span class="badge err">{{ _("{n} with errors", n=stats.get('failed', 0)) }}</span>
+  <span class="muted small">{{ _("last 7 days") }}</span>
 </span>
 {% endblock %}
 {% block content %}
 <form class="row" method="get" action="/logs">
-  <select name="integration" aria-label="Integración">
-    <option value="">Todas las apps</option>
+  <select name="integration" aria-label="{{ _('Integration') }}">
+    <option value="">{{ _("All apps") }}</option>
     {% for id, name in names | dictsort(by='value') %}<option value="{{ id }}" {{ 'selected' if id == integration }}>{{ name }}</option>{% endfor %}
   </select>
-  <select name="status" aria-label="Estado">
-    <option value="">Todos los estados</option>
-    {% for s, l in [('succeeded', 'OK'), ('failed', 'Con error'), ('running', 'En curso')] %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ l }}</option>{% endfor %}
+  <select name="status" aria-label="{{ _('Status') }}">
+    <option value="">{{ _("All statuses") }}</option>
+    {% for s, l in [('succeeded', 'OK'), ('failed', _('With errors')), ('running', _('Running'))] %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ l }}</option>{% endfor %}
   </select>
-  <button class="btn secondary" type="submit">Filtrar</button>
+  <button class="btn secondary" type="submit">{{ _("Filter") }}</button>
 </form>
 <p></p>
 <div class="panel flush">
   {% if executions %}
   <div class="table-scroll"><table>
-    <tr><th>Fecha (UTC)</th><th>App</th><th>Acción</th><th>Estado</th><th>Detalle</th></tr>
+    <tr><th>{{ _("Date (UTC)") }}</th><th>App</th><th>{{ _("Action") }}</th><th>{{ _("Status") }}</th><th>{{ _("Detail") }}</th></tr>
     {% for e in executions %}
     <tr class="clickable" data-href="/logs/{{ e.execution_id }}">
       <td class="muted">{{ e.started_at | ts }}</td>
       <td><span class="row"><img class="mini" src="/icons/{{ e.integration_id }}.svg" alt="" width="18" height="18">{{ names.get(e.integration_id, e.integration_id) }}</span></td>
       <td><code>{{ e.action_id }}</code></td>
-      <td>{% if e.status == 'succeeded' %}<span class="badge ok">OK</span>{% elif e.status == 'running' %}<span class="badge">en curso</span>{% else %}<span class="badge err">error</span>{% endif %}</td>
+      <td>{% if e.status == 'succeeded' %}<span class="badge ok">OK</span>{% elif e.status == 'running' %}<span class="badge">{{ _("running") }}</span>{% else %}<span class="badge err">{{ _("error") }}</span>{% endif %}</td>
       <td class="muted small">{{ (e.error or (e.output | tojson)) | truncate(90) }}</td>
     </tr>
     {% endfor %}
   </table></div>
   {% else %}
-  <p class="empty">Sin ejecuciones{{ ' con esos filtros' if integration or status }}.</p>
+  <p class="empty">{{ _("No executions with those filters.") if integration or status else _("No executions.") }}</p>
   {% endif %}
 </div>
 {% endblock %}

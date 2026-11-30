@@ -1,15 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Datos públicos · LinkHub{% endblock %}
+{% block title %}{{ _("Public data") }} · LinkHub{% endblock %}
 {% block topbar %}
-<span class="title">Datos públicos</span>
-<span class="right"><span class="badge ok">{{ available }} disponibles sin login</span></span>
+<span class="title">{{ _("Public data") }}</span>
+<span class="right"><span class="badge ok">{{ _("{n} available without login", n=available) }}</span></span>
 {% endblock %}
 {% block content %}
-<p class="muted lead">Conectores que consultan información pública: no hace falta conectar ninguna cuenta ni configurar nada.
-  Hermes los puede usar directamente.</p>
+<p class="muted lead">{{ _("Connectors that query public information: no account to connect and nothing to configure. Hermes can use them directly.") }}</p>
 <div class="search">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-  <input id="app-search" type="search" placeholder="Buscar datos públicos…" autocomplete="off" aria-label="Buscar datos públicos">
+  <input id="app-search" type="search" placeholder="{{ _('Search public data…') }}" autocomplete="off" aria-label="{{ _('Search public data') }}">
   <span class="keys"><kbd>Ctrl</kbd><kbd>K</kbd></span>
 </div>
 <section data-section>
@@ -19,17 +18,17 @@
     <a class="card public" href="/integrations/{{ c.id }}" data-search="{{ c.name }} {{ c.id }} {{ c.description }} {{ c.keywords }}">
       <img src="/icons/{{ c.id }}.svg" alt="" loading="lazy">
       <span class="name">{{ c.name }}<small>{{ c.description }}</small></span>
-      <span class="count" title="Acciones">{{ c.actions }}</span>
+      <span class="count" title="{{ _('Actions') }}">{{ c.actions }}</span>
     </a>
     {% else %}
-    <div class="card planned" data-search="{{ c.name }} {{ c.id }}" title="Todavía no está implementado">
+    <div class="card planned" data-search="{{ c.name }} {{ c.id }}" title="{{ _('Not implemented yet') }}">
       <img src="/icons/{{ c.id }}.svg" alt="" loading="lazy">
       <span class="name">{{ c.name }}</span>
-      <span class="tag">Pronto</span>
+      <span class="tag">{{ _("Soon") }}</span>
     </div>
     {% endif %}
     {% endfor %}
   </div>
 </section>
-<p id="search-empty" class="empty hidden">No hay conectores que coincidan con la búsqueda.</p>
+<p id="search-empty" class="empty hidden">{{ _("No connectors match your search.") }}</p>
 {% endblock %}

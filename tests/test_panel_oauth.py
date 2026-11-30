@@ -37,10 +37,10 @@ def test_panel_oauth_callback_connects_linkedin(settings):
         assert go.headers["location"].startswith("https://www.linkedin.com/oauth/v2/authorization?")
         state = parse_qs(urlparse(go.headers["location"]).query)["state"][0]
         back = c.get(f"/oauth/callback/linkedin?code=good-code&state={state}")
-        assert "Conectado: Ariel Couso" in back.text, back.text[:2000]
+        assert "Connected: Ariel Couso" in back.text, back.text[:2000]
         assert back.url.path == "/"  # vuelve a donde se tocó "+"
         page = c.get("/integrations/linkedin").text
-        assert "Último intento de conexión" in page and "connected" in page and "días" in page
+        assert "Last connection attempt" in page and "connected" in page and "days" in page
     assert hub.connection_state(hub._integration("linkedin"))["can_execute"] is True
 
 
@@ -66,7 +66,7 @@ def test_provider_test_buttons_from_panel(settings):
     with TestClient(app, base_url="https://linkhub.test") as c:
         _login(c)
         page = c.get("/settings/providers/linkedin")
-        assert "Probar credenciales" in page.text and "Probar con inicio de sesión" in page.text
+        assert "Test credentials" in page.text and "Test with sign-in" in page.text
         go = c.post("/settings/providers/linkedin/test-login", data={"csrf_token": _csrf(page.text)},
                     follow_redirects=False)
         assert go.headers["location"].startswith("https://www.linkedin.com/oauth/v2/authorization?")
@@ -74,14 +74,14 @@ def test_provider_test_buttons_from_panel(settings):
         assert q["scope"] == ["openid profile"]
         back = c.get(f"/oauth/callback/linkedin?code=good-code&state={q['state'][0]}")
         assert back.url.path == "/settings/providers/linkedin" and "El token se descartó" in back.text
-        assert "Última prueba (con inicio de sesión)" in back.text
+        assert "Last test (with sign-in)" in back.text
         assert hub.repo.list_connections("default") == []
         # el usuario cancela en LinkedIn durante la prueba
         go = c.post("/settings/providers/linkedin/test-login", data={"csrf_token": _csrf(back.text)},
                     follow_redirects=False)
         st = parse_qs(urlparse(go.headers["location"]).query)["state"][0]
         cancel = c.get(f"/oauth/callback/linkedin?error=user_cancelled_login&state={st}")
-        assert cancel.url.path == "/settings/providers/linkedin" and "falló" in cancel.text
+        assert cancel.url.path == "/settings/providers/linkedin" and "The sign-in test failed" in cancel.text
         assert hub.oauth.last_test("linkedin")["status"] == "fail"
 
 
@@ -93,9 +93,9 @@ def test_panel_app_key_and_trello_fragment(settings):
         page = c.get("/connect/telegram")
         assert page.url.path == "/settings/providers/telegram"
         assert 'name="f_bot_token"' in page.text and 'name="client_id"' not in page.text
-        assert "Probar con inicio de sesión" not in page.text
+        assert "Test with sign-in" not in page.text
         saved = c.post("/settings/providers/telegram", data={"f_bot_token": "1:SECRET", "csrf_token": _csrf(page.text)})
-        assert saved.url.path == "/integrations/telegram" and "Lista para usar" in saved.text
+        assert saved.url.path == "/integrations/telegram" and "Ready to use" in saved.text
         assert "1:SECRET" not in c.get("/settings/providers/telegram").text
         # Trello: API key sin secret; el callback sin código muestra la página que lee el fragmento
         tp = c.get("/settings/providers/trello")

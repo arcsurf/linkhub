@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Conectando · LinkHub{% endblock %}
+{% block title %}{{ _("Connecting") }} · LinkHub{% endblock %}
 {% block body %}
 <div class="login-wrap">
   <div class="login">
     <div class="panel">
-      <h3>Terminando la conexión con {{ provider_name }}…</h3>
-      <p class="muted small">Si no avanza solo en unos segundos, tocá el botón.</p>
+      <h3>{{ _("Finishing the connection with {provider}…", provider=provider_name) }}</h3>
+      <p class="muted small">{{ _("If it does not continue on its own in a few seconds, press the button.") }}</p>
       <form id="fragment-form" method="post" action="/oauth/fragment/{{ provider_id }}">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
         <input type="hidden" name="state" value="{{ state }}">
         <input type="hidden" name="token" value="">
         <input type="hidden" name="error" value="">
-        <button class="btn" type="submit">Continuar</button>
+        <button class="btn" type="submit">{{ _("Continue") }}</button>
       </form>
     </div>
   </div>

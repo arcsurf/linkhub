@@ -1,36 +1,42 @@
 {% extends "base.html" %}
-{% block title %}Mi cuenta · LinkHub{% endblock %}
-{% block topbar %}<span class="title">Mi cuenta</span>{% endblock %}
+{% block title %}{{ _("My account") }} · LinkHub{% endblock %}
+{% block topbar %}<span class="title">{{ _("My account") }}</span>{% endblock %}
 {% block content %}
-<h1>Mi cuenta</h1>
+<h1>{{ _("My account") }}</h1>
 <div class="panel stack">
-  <p><strong>{{ me.username }}</strong>{% if me.is_admin %} <span class="badge accent">Administrador</span>{% endif %}</p>
-  <p class="muted small">Espacio (tenant): <strong>{{ me.tenant_name }}</strong> · <code>{{ me.tenant_id }}</code>. Tus conexiones, apps OAuth y API keys son solo de este espacio y se cifran con su propia clave.</p>
-  <p class="muted small">Email: {{ me.email or "sin email (no vas a poder recuperar la contraseña)" }} · último ingreso {{ me.last_login_at | ago }}</p>
+  <p><strong>{{ me.username }}</strong>{% if me.is_admin %} <span class="badge accent">{{ _("Administrator") }}</span>{% endif %}</p>
+  <p class="muted small">{{ _h("Space (tenant): <strong>{name}</strong> · <code>{id}</code>. Your connections, OAuth apps and API keys belong only to this space and are encrypted with its own key.", name=me.tenant_name, id=me.tenant_id) }}</p>
+  <p class="muted small">{{ _("Email:") }} {{ me.email or _("no email (you won't be able to recover your password)") }} · {{ _("last sign-in {when}", when=me.last_login_at | ago) }}</p>
 </div>
 
-<h2>Cambiar contraseña</h2>
+<h2>{{ _("Language") }}</h2>
+<div class="panel stack">
+  <p class="muted small">{{ _("The panel language is saved in this browser. Available languages:") }}</p>
+  <div class="row">{% for code, label in languages.items() %}<a class="btn {{ '' if code == lang else 'secondary' }} sm" href="/lang?code={{ code }}&amp;next=/account" lang="{{ code }}">{{ label }}</a>{% endfor %}</div>
+</div>
+
+<h2>{{ _("Change password") }}</h2>
 <form class="panel" method="post" action="/account/password">
   <input type="hidden" name="csrf_token" value="{{ csrf }}">
   <input type="text" name="username" value="{{ me.username }}" autocomplete="username" hidden>
-  <label for="current">Contraseña actual</label>
+  <label for="current">{{ _("Current password") }}</label>
   <input id="current" name="current" type="password" autocomplete="current-password" required>
-  <label for="password">Contraseña nueva <span class="muted">(mínimo 10 caracteres)</span></label>
+  <label for="password">{{ _("New password") }} <span class="muted">({{ _("at least 10 characters") }})</span></label>
   <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
-  <label for="password2">Repetila</label>
+  <label for="password2">{{ _("Repeat it") }}</label>
   <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="10" required>
-  <p class="row"><button class="btn" type="submit">Cambiar contraseña</button></p>
-  <p class="muted small">Se cierran las sesiones abiertas en otros dispositivos.</p>
+  <p class="row"><button class="btn" type="submit">{{ _("Change password") }}</button></p>
+  <p class="muted small">{{ _("Sessions open on other devices are signed out.") }}</p>
 </form>
 
-<h2>Email de recuperación</h2>
+<h2>{{ _("Recovery email") }}</h2>
 <form class="panel" method="post" action="/account/email">
   <input type="hidden" name="csrf_token" value="{{ csrf }}">
   <label for="email">Email</label>
   <input id="email" name="email" type="email" value="{{ me.email }}" autocomplete="email" required>
-  <label for="current2">Contraseña actual</label>
+  <label for="current2">{{ _("Current password") }}</label>
   <input id="current2" name="current" type="password" autocomplete="current-password" required>
-  <p class="row"><button class="btn" type="submit">Guardar email</button></p>
-  {% if not email_enabled %}<p class="muted small">El correo saliente todavía no está configurado en este LinkHub (LINKHUB_SMTP_HOST).</p>{% endif %}
+  <p class="row"><button class="btn" type="submit">{{ _("Save email") }}</button></p>
+  {% if not email_enabled %}<p class="muted small">{{ _("Outgoing email is not configured on this LinkHub yet (LINKHUB_SMTP_HOST).") }}</p>{% endif %}
 </form>
 {% endblock %}

@@ -1,29 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Crear cuenta · LinkHub{% endblock %}
+{% block title %}{{ _("Create account") }} · LinkHub{% endblock %}
 {% block body %}
 <div class="login-wrap">
   <div class="login">
-    <div class="brand"><span class="brand-mark">L</span><span><span class="brand-name">LinkHub</span><br><span class="brand-sub">Hub de integraciones</span></span></div>
+    <div class="brand"><span class="brand-mark">L</span><span><span class="brand-name">LinkHub</span><br><span class="brand-sub">{{ _("Integration hub") }}</span></span></div>
     {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.msg }}</div>{% endif %}
     <div class="panel">
-      <h1 class="h-sm">Crear tu espacio</h1>
-      <p class="muted small">Cada espacio tiene sus propias conexiones y API keys, cifradas con una clave exclusiva.</p>
+      <h1 class="h-sm">{{ _("Create your space") }}</h1>
+      <p class="muted small">{{ _("Each space has its own connections and API keys, encrypted with an exclusive key.") }}</p>
       <form method="post" action="/signup">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
-        <label for="organization">Organización <span class="muted">(opcional)</span></label>
+        <label for="organization">{{ _("Organization") }} <span class="muted">({{ _("optional") }})</span></label>
         <input id="organization" name="organization" type="text" maxlength="200">
-        <label for="username">Usuario</label>
+        <label for="username">{{ _("Username") }}</label>
         <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" pattern="[a-z0-9][a-z0-9._-]{2,39}" required>
-        <label for="email">Email <span class="muted">(para recuperar la contraseña)</span></label>
+        <label for="email">Email <span class="muted">({{ _("to recover your password") }})</span></label>
         <input id="email" name="email" type="email" autocomplete="email" required>
-        <label for="password">Contraseña <span class="muted">(mínimo 10 caracteres)</span></label>
+        <label for="password">{{ _("Password") }} <span class="muted">({{ _("at least 10 characters") }})</span></label>
         <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
-        <label for="password2">Repetila</label>
+        <label for="password2">{{ _("Repeat it") }}</label>
         <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="10" required>
-        <p class="row between"><button class="btn" type="submit">Crear cuenta</button><a class="small" href="/login">Ya tengo cuenta</a></p>
+        <p class="row between"><button class="btn" type="submit">{{ _("Create account") }}</button><a class="small" href="/login">{{ _("I already have an account") }}</a></p>
       </form>
     </div>
     <p class="muted small">LinkHub v{{ version }} · {{ base_url }}</p>
+    {% include "_lang.html" %}
   </div>
 </div>
 {% endblock %}

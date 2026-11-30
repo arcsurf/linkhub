@@ -91,6 +91,12 @@ p { margin: 6px 0; }
 .sidebar-foot { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 8px 6px 0;
   border-top: 1px solid var(--line); }
 .sidebar-foot .grow { flex: 1; color: var(--faint); font-size: 12px; }
+.lang-picker { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 0 10px 8px; color: var(--muted); }
+.lang-picker + .sidebar-foot { margin-top: 0; }
+.lang-picker svg { width: 16px; height: 16px; flex: none; }
+.lang-picker select { flex: 1; min-width: 0; width: auto; margin: 0; padding: 4px 6px; font-size: 13px; }
+.login .lang-picker { margin: 12px 0 0; padding: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .icon-btn {
   display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
   background: transparent; border: 1px solid transparent; color: var(--muted); cursor: pointer; padding: 0;
@@ -253,6 +259,9 @@ kbd { padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-strong)
   .brand-text { display: none; }
   .nav { display: flex; gap: 2px; }
   .nav a span { display: none; }
+  .lang-picker { margin: 0 0 0 auto; padding: 0; }
+  .lang-picker svg { display: none; }
+  .lang-picker + .sidebar-foot { margin: 0; }
   .sidebar-foot { margin: 0 0 0 auto; border: 0; padding: 0; }
   .sidebar-foot .grow { display: none; }
   .topbar { position: static; padding: 0 16px; }

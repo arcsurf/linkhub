@@ -1,23 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Más apps · LinkHub{% endblock %}
+{% block title %}{{ _("More apps") }} · LinkHub{% endblock %}
 {% block topbar %}
-<span class="title">Más apps (Composio)</span>
-{% if enabled %}<span class="right"><span class="badge accent">{{ available }} disponibles</span></span>{% endif %}
+<span class="title">{{ _("More apps (Composio)") }}</span>
+{% if enabled %}<span class="right"><span class="badge accent">{{ _("{n} available", n=available) }}</span></span>{% endif %}
 {% endblock %}
 {% block content %}
 {% if not enabled %}
 <div class="panel">
-  <h3>Activá Composio para sumar cientos de apps</h3>
-  <p class="muted">Composio tiene apps OAuth ya aprobadas y herramientas para cientos de servicios. Con su API key,
-    LinkHub las muestra acá y Hermes las puede usar. Los tokens de esas apps quedan en Composio, no en LinkHub.</p>
-  <p><a class="btn" href="/settings/providers/composio">Configurar Composio</a></p>
+  <h3>{{ _("Enable Composio to add hundreds of apps") }}</h3>
+  <p class="muted">{{ _("Composio has already-approved OAuth apps and tools for hundreds of services. With its API key, LinkHub lists them here and Hermes can use them. The tokens for those apps are stored in Composio, not in LinkHub.") }}</p>
+  <p><a class="btn" href="/settings/providers/composio">{{ _("Set up Composio") }}</a></p>
 </div>
 {% else %}
-<p class="muted lead">Apps del catálogo de Composio que LinkHub no tiene nativas. Se conectan iniciando sesión (o se usan
-  directo si no requieren login) y Hermes las usa como cualquier otra integración. Los tokens quedan en Composio.</p>
+<p class="muted lead">{{ _("Apps from the Composio catalog that LinkHub does not have natively. You connect them by signing in (or use them directly if they need no login) and Hermes uses them like any other integration. Tokens are stored in Composio.") }}</p>
 <div class="search">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-  <input id="app-search" type="search" placeholder="Buscar entre {{ items | length }} apps…" autocomplete="off" aria-label="Buscar apps de Composio">
+  <input id="app-search" type="search" placeholder="{{ _('Search {n} apps…', n=items | length) }}" autocomplete="off" aria-label="{{ _('Search Composio apps') }}">
   <span class="keys"><kbd>Ctrl</kbd><kbd>K</kbd></span>
 </div>
 <section data-section>
@@ -27,14 +25,14 @@
     <div class="card" data-search="{{ c.name }} {{ c.slug }} {{ c.description }} {{ c.categories | join(' ') }}">
       <a class="card-main" href="/integrations/{{ c.id }}">
         <img src="/icons/{{ c.id }}.svg" alt="" loading="lazy">
-        <span class="name">{{ c.name }}<small>{% if c.no_auth %}Sin login · {% endif %}{{ c.description }}</small></span>
+        <span class="name">{{ c.name }}<small>{% if c.no_auth %}{{ _("No login") }} · {% endif %}{{ c.description }}</small></span>
       </a>
-      {% if c.connected %}<a class="state healthy" href="/integrations/{{ c.id }}" title="Conectada">✓</a>
-      {% elif c.no_auth %}<a class="state healthy" href="/integrations/{{ c.id }}" title="Lista para usar">✓</a>
-      {% else %}<a class="state add" href="/connect/{{ c.id }}?next=/composio" title="Conectar {{ c.name }}" aria-label="Conectar {{ c.name }}">+</a>{% endif %}
+      {% if c.connected %}<a class="state healthy" href="/integrations/{{ c.id }}" title="{{ _('Connected') }}">✓</a>
+      {% elif c.no_auth %}<a class="state healthy" href="/integrations/{{ c.id }}" title="{{ _('Ready to use') }}">✓</a>
+      {% else %}<a class="state add" href="/connect/{{ c.id }}?next=/composio" title="{{ _('Connect {name}', name=c.name) }}" aria-label="{{ _('Connect {name}', name=c.name) }}">+</a>{% endif %}
     </div>
     {% else %}
-    <div class="card planned" data-search="{{ c.name }} {{ c.slug }}" title="Requiere API key: todavía no soportado">
+    <div class="card planned" data-search="{{ c.name }} {{ c.slug }}" title="{{ _('Requires an API key: not supported yet') }}">
       <img src="/icons/{{ c.id }}.svg" alt="" loading="lazy">
       <span class="name">{{ c.name }}</span>
       <span class="tag">API key</span>
@@ -43,6 +41,6 @@
     {% endfor %}
   </div>
 </section>
-<p id="search-empty" class="empty hidden">No hay apps que coincidan con la búsqueda.</p>
+<p id="search-empty" class="empty hidden">{{ _("No apps match your search.") }}</p>
 {% endif %}
 {% endblock %}

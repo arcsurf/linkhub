@@ -154,5 +154,5 @@ def test_dynamic_app_page_offers_connect(settings):
         c.post("/login", data={"username": "admin", "password": "admin-pass",
                                "csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', p.text).group(1)})
         page = c.get("/integrations/cx_hubspot").text
-        assert "Iniciar sesión con HubSpot" in page and "por Composio" in page
+        assert "Sign in with HubSpot" in page and "through Composio" in page
         assert 'href="/connect/cx_hubspot?next=/composio"' in c.get("/composio").text

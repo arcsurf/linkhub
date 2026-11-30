@@ -7,6 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from ...core.crypto import new_api_key
 from ...core.tenancy import current_tenant
+from ..i18n import N_
 from ..deps import flash, hub, render, require_csrf, require_login
 from ..mcp_clients import UNSUPPORTED_NOTE, build_clients
 
@@ -29,7 +30,7 @@ async def install_page(request: Request):
 async def create_key(request: Request, name: str = Form(""), csrf_token: str = Form("")):
     require_csrf(request, csrf_token)
     key = new_api_key()
-    hub(request).repo.add_api_key(current_tenant(), (name.strip() or "Nueva clave")[:200], key)
+    hub(request).repo.add_api_key(current_tenant(), (name.strip() or "New key")[:200], key)
     # Se muestra UNA vez; en la base solo queda el hash.
     request.session["new_api_key"] = key
     return RedirectResponse("/install#keys", status_code=303)
@@ -40,5 +41,5 @@ async def revoke_key(request: Request, key_id: int, csrf_token: str = Form("")):
     require_csrf(request, csrf_token)
     if hub(request).repo.revoke_api_key(current_tenant(), key_id):
         request.app.state.tenant_mw_invalidate()
-        flash(request, "ok", "API key revocada. Los clientes que la usaban dejan de tener acceso.")
+        flash(request, "ok", N_("API key revoked. Clients that used it no longer have access."))
     return RedirectResponse("/install#keys", status_code=303)

@@ -1,37 +1,37 @@
 {% extends "base.html" %}
-{% block title %}{{ p.name }} · Configuración · LinkHub{% endblock %}
+{% block title %}{{ p.name }} · {{ _("Settings") }} · LinkHub{% endblock %}
 {% block topbar %}
-<a class="crumb" href="/settings">Configuración</a><span class="sep">/</span><span class="title">{{ p.name }}</span>
+<a class="crumb" href="/settings">{{ _("Settings") }}</a><span class="sep">/</span><span class="title">{{ p.name }}</span>
 {% endblock %}
 {% block content %}
 <div class="app-head">
   <div class="grow">
-    <h1>{{ 'Composio' if p.id == 'composio' else 'App OAuth de ' ~ p.name }}</h1>
-    <div class="muted">Se configura una vez y sirve para: {% for i in integrations %}<a href="/integrations/{{ i.id }}">{{ i.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</div>
+    <h1>{{ 'Composio' if p.id == 'composio' else _('{provider} OAuth app', provider=p.name) }}</h1>
+    <div class="muted">{{ _("Set up once; it works for:") }} {% for i in integrations %}<a href="/integrations/{{ i.id }}">{{ i.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</div>
   </div>
-  {% if source == 'env' %}<span class="badge ok"><span class="dot"></span>Definida en el servidor</span>
-  {% elif source == 'panel' %}<span class="badge ok"><span class="dot"></span>Configurada</span>
-  {% else %}<span class="badge"><span class="dot"></span>Sin configurar</span>{% endif %}
+  {% if source == 'env' %}<span class="badge ok"><span class="dot"></span>{{ _("Defined on the server") }}</span>
+  {% elif source == 'panel' %}<span class="badge ok"><span class="dot"></span>{{ _("Configured") }}</span>
+  {% else %}<span class="badge"><span class="dot"></span>{{ _("Not configured") }}</span>{% endif %}
 </div>
 
 {% set can_edit = user and user.is_admin %}
-{% if not can_edit %}<div class="flash error">Solo un administrador puede cambiar esta configuración.</div>{% endif %}
+{% if not can_edit %}<div class="flash error">{{ _("Only an administrator can change this configuration.") }}</div>{% endif %}
 <div class="cols">
   <div>
     {% if composio_supported %}
     <div class="panel" id="mode">
-      <h3>Modo de conexión</h3>
+      <h3>{{ _("Connection mode") }}</h3>
       <form method="post" action="/settings/providers/{{ p.id }}/mode" class="stack">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
         <label class="choice"><input type="radio" name="mode" value="own" {{ 'checked' if mode != 'composio' }} {{ '' if can_edit else 'disabled' }}>
-          <span><strong>Mi propia app</strong><br><span class="muted small">La registrás una vez abajo. Los tokens quedan cifrados en LinkHub.</span></span></label>
+          <span><strong>{{ _("My own app") }}</strong><br><span class="muted small">{{ _("You register it once below. Tokens are stored encrypted in LinkHub.") }}</span></span></label>
         <label class="choice"><input type="radio" name="mode" value="composio" {{ 'checked' if mode == 'composio' }} {{ '' if can_edit and composio_enabled else 'disabled' }}>
-          <span><strong>Composio</strong>{% if not composio_enabled %} <span class="muted small">(primero <a href="/settings/providers/composio">configurá Composio</a>)</span>{% endif %}<br>
-          <span class="muted small">Sin registrar nada: usa las apps aprobadas de Composio. Los tokens quedan en Composio.
-            Sirve para: {% for i in composio_apps %}{{ i.name }}{{ ', ' if not loop.last }}{% endfor %}.
-            {% if own_only_apps %}{% for i in own_only_apps %}{{ i.name }}{{ ', ' if not loop.last }}{% endfor %} siguen necesitando tu propia app.{% endif %}</span></span></label>
-        {% if can_edit %}<p><button class="btn secondary" type="submit">Guardar modo</button>
-          <span class="muted small">Afecta solo a las cuentas que conectes de ahora en adelante.</span></p>{% endif %}
+          <span><strong>Composio</strong>{% if not composio_enabled %} <span class="muted small">({{ _h('first <a href="/settings/providers/composio">set up Composio</a>') }})</span>{% endif %}<br>
+          <span class="muted small">{{ _("Nothing to register: it uses Composio's approved apps. Tokens are stored in Composio.") }}
+            {{ _("Works for:") }} {% for i in composio_apps %}{{ i.name }}{{ ', ' if not loop.last }}{% endfor %}.
+            {% if own_only_apps %}{{ _("{apps} still need your own app.", apps=own_only_apps | map(attribute='name') | join(', ')) }}{% endif %}</span></span></label>
+        {% if can_edit %}<p><button class="btn secondary" type="submit">{{ _("Save mode") }}</button>
+          <span class="muted small">{{ _("Only affects accounts you connect from now on.") }}</span></p>{% endif %}
       </form>
     </div>
     {% endif %}
@@ -39,18 +39,18 @@
     {% if p.kind != 'app_key' %}
     <div class="panel">
       <h3>1. Redirect URI</h3>
-      <p class="muted small">Registrala tal cual en la app de {{ p.name }}. Tiene que ser accesible desde tu navegador, no desde internet.</p>
-      <div class="copy-field"><code id="redirect-uri">{{ callback_url }}</code><button class="btn secondary" type="button" data-copy="redirect-uri">Copiar</button></div>
+      <p class="muted small">{{ _("Register it exactly as shown in the {provider} app. It must be reachable from your browser, not from the internet.", provider=p.name) }}</p>
+      <div class="copy-field"><code id="redirect-uri">{{ callback_url }}</code><button class="btn secondary" type="button" data-copy="redirect-uri">{{ _("Copy") }}</button></div>
     </div>
     {% endif %}
 
     <div class="panel">
-      <h3>{{ '1.' if p.kind == 'app_key' else '2.' }} Credenciales</h3>
+      <h3>{{ '1.' if p.kind == 'app_key' else '2.' }} {{ _("Credentials") }}</h3>
       {% if not can_edit %}
-      <p class="muted">{{ 'Configuradas.' if source else 'Sin configurar.' }}</p>
+      <p class="muted">{{ _("Configured.") if source else _("Not configured.") }}</p>
       {% elif source == 'env' %}
-      <p class="muted">Las define el servidor con variables de entorno, que tienen prioridad sobre el panel.
-        {% if client_id %}{{ p.client_id_label }} en uso: <code>{{ client_id }}</code>{% endif %}</p>
+      <p class="muted">{{ _("Defined by the server through environment variables, which take precedence over the panel.") }}
+        {% if client_id %}{{ _("{label} in use:", label=p.client_id_label) }} <code>{{ client_id }}</code>{% endif %}</p>
       {% else %}
       <form method="post" action="/settings/providers/{{ p.id }}">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
@@ -58,42 +58,42 @@
         <label for="client_id">{{ p.client_id_label }}</label>
         <input id="client_id" name="client_id" value="{{ client_id }}" required autocomplete="off" spellcheck="false">
         {% if p.uses_client_secret %}
-        <label for="client_secret">{{ p.client_secret_label }} {% if source == 'panel' %}<span class="muted">(guardado; dejalo vacío para mantenerlo)</span>{% endif %}</label>
+        <label for="client_secret">{{ p.client_secret_label }} {% if source == 'panel' %}<span class="muted">({{ _("saved; leave empty to keep it") }})</span>{% endif %}</label>
         <input id="client_secret" name="client_secret" type="password" autocomplete="new-password" {% if not source %}required{% endif %}>
         {% endif %}
         {% endif %}
         {% for f in p.fields %}
-        <label for="f_{{ f.name }}">{{ f.label }}{% if not f.required %} <span class="muted">(opcional)</span>{% endif %}
-          {% if f.secret and has_value[f.name] %}<span class="muted">(guardado; dejalo vacío para mantenerlo)</span>{% endif %}
+        <label for="f_{{ f.name }}">{{ f.label }}{% if not f.required %} <span class="muted">({{ _("optional") }})</span>{% endif %}
+          {% if f.secret and has_value[f.name] %}<span class="muted">({{ _("saved; leave empty to keep it") }})</span>{% endif %}
           {% if f.help %}<span class="muted"> · {{ f.help }}</span>{% endif %}</label>
         <input id="f_{{ f.name }}" name="f_{{ f.name }}" type="{{ 'password' if f.secret else 'text' }}" placeholder="{{ f.placeholder }}"
                value="{{ '' if f.secret else values.get(f.name, '') }}" autocomplete="{{ 'new-password' if f.secret else 'off' }}"
                {% if f.required and not has_value[f.name] %}required{% endif %}>
         {% endfor %}
-        <p class="row"><button class="btn" type="submit">Guardar</button>
-          <span class="muted small">Se guarda cifrado y los secretos no se vuelven a mostrar.{% if after %} Después volvés a la app.{% endif %}</span></p>
+        <p class="row"><button class="btn" type="submit">{{ _("Save") }}</button>
+          <span class="muted small">{{ _("Stored encrypted; secrets are never shown again.") }}{% if after %} {{ _("Afterwards you go back to the app.") }}{% endif %}</span></p>
       </form>
       {% endif %}
     </div>
 
     {% if source and can_edit %}
     <div class="panel" id="test">
-      <h3>{{ '2.' if p.kind == 'app_key' else '3.' }} Probar</h3>
-      <p class="muted small"><strong>Probar credenciales</strong> consulta a {{ p.name }} sin iniciar sesión.
-        {% if p.kind != 'app_key' %}<strong>Probar con inicio de sesión</strong> hace el flujo completo con permisos mínimos y descarta el token: no crea ninguna conexión.{% endif %}</p>
+      <h3>{{ '2.' if p.kind == 'app_key' else '3.' }} {{ _("Test") }}</h3>
+      <p class="muted small">{{ _h("<strong>Test credentials</strong> queries {provider} without signing in.", provider=p.name) }}
+        {% if p.kind != 'app_key' %}{{ _h("<strong>Test with sign-in</strong> runs the full flow with minimal permissions and discards the token: it does not create any connection.") }}{% endif %}</p>
       <div class="row">
         <form method="post" action="/settings/providers/{{ p.id }}/test"><input type="hidden" name="csrf_token" value="{{ csrf }}">
-          <button class="btn secondary" type="submit">Probar credenciales</button></form>
+          <button class="btn secondary" type="submit">{{ _("Test credentials") }}</button></form>
         {% if p.kind != 'app_key' %}
         <form method="post" action="/settings/providers/{{ p.id }}/test-login"><input type="hidden" name="csrf_token" value="{{ csrf }}">
-          <button class="btn" type="submit">Probar con inicio de sesión</button></form>
+          <button class="btn" type="submit">{{ _("Test with sign-in") }}</button></form>
         {% endif %}
       </div>
       {% if test %}
-      <p class="small muted">Última prueba ({{ 'con inicio de sesión' if test.kind == 'login' else 'de credenciales' }}) · {{ test.at | ts }} UTC</p>
+      <p class="small muted">{{ _("Last test (with sign-in)") if test.kind == 'login' else _("Last test (credentials)") }} · {{ test.at | ts }} UTC</p>
       <ul class="action-list">
         {% for c in test.checks %}
-        <li><div class="row">{% if c.status == 'ok' %}<span class="badge ok">OK</span>{% elif c.status == 'warn' %}<span class="badge warn">Revisar</span>{% else %}<span class="badge err">Falla</span>{% endif %}<strong>{{ c.name }}</strong></div>
+        <li><div class="row">{% if c.status == 'ok' %}<span class="badge ok">OK</span>{% elif c.status == 'warn' %}<span class="badge warn">{{ _("Check") }}</span>{% else %}<span class="badge err">{{ _("Fail") }}</span>{% endif %}<strong>{{ c.name }}</strong></div>
           <div class="muted small">{{ c.detail }}</div></li>
         {% endfor %}
       </ul>
@@ -102,22 +102,22 @@
     {% endif %}
 
     {% if source == 'panel' and can_edit %}
-    <form method="post" action="/settings/providers/{{ p.id }}/delete" data-confirm="¿Borrar las credenciales de la app de {{ p.name }}? Las cuentas conectadas no se borran.">
+    <form method="post" action="/settings/providers/{{ p.id }}/delete" data-confirm="{{ _('Delete the {provider} app credentials? Connected accounts are not deleted.', provider=p.name) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf }}">
-      <button class="btn danger sm" type="submit">Borrar credenciales de la app</button>
+      <button class="btn danger sm" type="submit">{{ _("Delete app credentials") }}</button>
     </form>
     {% endif %}
-    <p class="muted small">En la nube también podés definirlas como variables de entorno o secretos:
+    <p class="muted small">{{ _("In the cloud you can also define them as environment variables or secrets:") }}
       {% if p.kind != 'app_key' %}<code>{{ env_names[0] }}</code>{% if p.uses_client_secret %}, <code>{{ env_names[1] }}</code>{% endif %}{% endif %}
       {% for f in p.fields %}{% if p.kind != 'app_key' or not loop.first %}, {% endif %}<code>LINKHUB_{{ p.id | upper }}_{{ f.name | upper }}</code>{% endfor %}
-      (o con <code>_FILE</code> al final, apuntando a un archivo).</p>
+      {{ _h("(or with <code>_FILE</code> at the end, pointing to a file).") }}</p>
   </div>
 
   <aside class="side">
     <div class="panel">
-      <h3>Cómo crear la app</h3>
+      <h3>{{ _("How to create the app") }}</h3>
       <ol class="steps small">{% for s in p.setup_steps %}<li>{{ s }}</li>{% endfor %}</ol>
-      {% if p.developer_portal %}<p><a class="btn secondary sm" href="{{ p.developer_portal }}" target="_blank" rel="noopener noreferrer">Abrir el portal ↗</a></p>{% endif %}
+      {% if p.developer_portal %}<p><a class="btn secondary sm" href="{{ p.developer_portal }}" target="_blank" rel="noopener noreferrer">{{ _("Open the portal ↗") }}</a></p>{% endif %}
     </div>
   </aside>
 </div>

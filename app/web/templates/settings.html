@@ -1,39 +1,37 @@
 {% extends "base.html" %}
-{% block title %}Configuración · LinkHub{% endblock %}
-{% block topbar %}<span class="title">Configuración</span>{% endblock %}
+{% block title %}{{ _("Settings") }} · LinkHub{% endblock %}
+{% block topbar %}<span class="title">{{ _("Settings") }}</span>{% endblock %}
 {% block content %}
-<h1>Apps OAuth</h1>
-<p class="muted">Cada proveedor se configura una sola vez y sirve para todas sus apps; después, conectar una cuenta es solo
-  iniciar sesión. Podés usar <strong>tu propia app</strong> (los tokens quedan en LinkHub) o, donde esté disponible,
-  <strong>Composio</strong> (sin registrar nada; los tokens quedan en Composio).</p>
-{% if not user or not user.is_admin %}<div class="flash error">Solo un administrador puede cambiar la configuración.</div>{% endif %}
+<h1>{{ _("OAuth apps") }}</h1>
+<p class="muted">{{ _h("Each provider is set up once and works for all its apps; after that, connecting an account is just signing in. You can use <strong>your own app</strong> (tokens stay in LinkHub) or, where available, <strong>Composio</strong> (nothing to register; tokens stay in Composio).") }}</p>
+{% if not user or not user.is_admin %}<div class="flash error">{{ _("Only an administrator can change the settings.") }}</div>{% endif %}
 
 <div class="panel">
   <div class="row between">
     <div>
-      <h3>Composio <span class="muted small">(opcional)</span></h3>
-      <p class="muted small">Conectar Google, Microsoft, LinkedIn, Slack, Notion y más con las apps ya aprobadas de Composio.</p>
+      <h3>Composio <span class="muted small">({{ _("optional") }})</span></h3>
+      <p class="muted small">{{ _("Connect Google, Microsoft, LinkedIn, Slack, Notion and more with Composio's already-approved apps.") }}</p>
     </div>
     <div class="row">
-      {% if composio_enabled %}<span class="badge ok">{{ 'Servidor' if composio_source == 'env' else 'Configurada' }}</span>
-      {% else %}<span class="badge">Sin configurar</span>{% endif %}
-      <a class="btn {{ 'secondary' if composio_enabled else '' }} sm" href="/settings/providers/composio">{{ 'Editar' if composio_enabled else 'Configurar' }}</a>
+      {% if composio_enabled %}<span class="badge ok">{{ _("Server") if composio_source == 'env' else _("Configured") }}</span>
+      {% else %}<span class="badge">{{ _("Not configured") }}</span>{% endif %}
+      <a class="btn {{ 'secondary' if composio_enabled else '' }} sm" href="/settings/providers/composio">{{ _("Edit") if composio_enabled else _("Set up") }}</a>
     </div>
   </div>
 </div>
 
 <div class="panel flush">
   <div class="table-scroll"><table>
-    <tr><th>Proveedor</th><th>Apps</th><th>Estado</th><th></th></tr>
+    <tr><th>{{ _("Provider") }}</th><th>{{ _("Apps") }}</th><th>{{ _("Status") }}</th><th></th></tr>
     {% for x in providers %}
     <tr>
       <td><strong>{{ x.p.name }}</strong></td>
       <td><div class="chips">{% for i in x.integrations %}<a class="chip" href="/integrations/{{ i.id }}"><img src="/icons/{{ i.id }}.svg" alt="">{{ i.name }}</a>{% endfor %}</div></td>
       <td>{% if x.composio and composio_enabled %}<span class="badge accent">Composio</span>
-          {% elif x.source == 'env' %}<span class="badge ok">Servidor</span>
-          {% elif x.source == 'panel' %}<span class="badge ok">Configurada</span>
-          {% else %}<span class="badge">Sin configurar</span>{% endif %}</td>
-      <td class="actions"><a class="btn {{ 'secondary' if x.source else '' }} sm" href="/settings/providers/{{ x.p.id }}">{{ 'Editar' if x.source else 'Configurar' }}</a></td>
+          {% elif x.source == 'env' %}<span class="badge ok">{{ _("Server") }}</span>
+          {% elif x.source == 'panel' %}<span class="badge ok">{{ _("Configured") }}</span>
+          {% else %}<span class="badge">{{ _("Not configured") }}</span>{% endif %}</td>
+      <td class="actions"><a class="btn {{ 'secondary' if x.source else '' }} sm" href="/settings/providers/{{ x.p.id }}">{{ _("Edit") if x.source else _("Set up") }}</a></td>
     </tr>
     {% endfor %}
   </table></div>

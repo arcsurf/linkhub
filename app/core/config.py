@@ -41,6 +41,7 @@ class Settings:
     smtp_from: str = ""
     smtp_security: str = "starttls"   # starttls | ssl | none
     allow_signup: bool = False        # registro abierto: cualquiera crea su propio tenant desde /signup
+    language: str = "en"              # idioma por defecto del panel (cada usuario lo cambia con el selector)
 
     @property
     def email_enabled(self) -> bool:
@@ -136,4 +137,5 @@ def load_settings() -> Settings:
         smtp_from=os.environ.get("LINKHUB_SMTP_FROM", "").strip(),
         smtp_security=(os.environ.get("LINKHUB_SMTP_SECURITY", "starttls").strip().lower() or "starttls"),
         allow_signup=_bool(os.environ.get("LINKHUB_ALLOW_SIGNUP", ""), False),
+        language=os.environ.get("LINKHUB_LANGUAGE", "en").strip().lower() or "en",
     )

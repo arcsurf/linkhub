@@ -94,14 +94,20 @@ def verify_password(password: str, stored: str | None) -> bool:
     return hmac.compare_digest(got, dk_b) and stored is not None
 
 
+def N_(msg: str) -> str:
+    """Marca de texto traducible (ver app/web/i18n.py)."""
+    return msg
+
+
 def password_problem(password: str, username: str = "") -> str | None:
     """Reglas mínimas (NIST 800-63B): largo, no igual al usuario. Devuelve el problema o None."""
+    # En inglés: el panel traduce estos textos (app/web/locales). El 10 está fijo en el texto a propósito.
     if len(password) < PASSWORD_MIN:
-        return f"La contraseña tiene que tener al menos {PASSWORD_MIN} caracteres"
+        return N_("Password must be at least 10 characters")
     if len(password) > 256:
-        return "La contraseña es demasiado larga"
+        return N_("Password is too long")
     if username and password.lower() == username.lower():
-        return "La contraseña no puede ser igual al usuario"
+        return N_("Password cannot be the same as the username")
     return None
 
 

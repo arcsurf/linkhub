@@ -1,21 +1,22 @@
 {% extends "base.html" %}
 {% block title %}{{ integ.name }} · LinkHub{% endblock %}
 {% block topbar %}
-{% if integ.id.startswith('cx_') %}<a class="crumb" href="/composio">Más apps</a>{% elif integ.auth_type == 'none' %}<a class="crumb" href="/public">Datos públicos</a>{% else %}<a class="crumb" href="/">Conexiones</a>{% endif %}<span class="sep">/</span><span class="title">{{ integ.name }}</span>
+{% if integ.id.startswith('cx_') %}<a class="crumb" href="/composio">{{ _("More apps") }}</a>{% elif integ.auth_type == 'none' %}<a class="crumb" href="/public">{{ _("Public data") }}</a>{% else %}<a class="crumb" href="/">{{ _("Connections") }}</a>{% endif %}<span class="sep">/</span><span class="title">{{ integ.name }}</span>
 {% endblock %}
 {% block content %}
 {% set st = state.state %}
+{% set pname = provider.name if provider else integ.name %}
 <div class="app-head">
   <img src="/icons/{{ integ.id }}.svg" alt="">
   <div class="grow">
     <h1>{{ integ.name }}</h1>
     <div class="muted">{{ integ.description }}</div>
   </div>
-  {% if st == 'public' %}<span class="badge ok"><span class="dot"></span>Disponible sin login</span>
-  {% elif st == 'healthy' %}<span class="badge ok"><span class="dot"></span>Conectada</span>
-  {% elif st == 'needs_reauth' %}<span class="badge warn"><span class="dot"></span>Reconectar</span>
-  {% elif st == 'needs_app_credentials' %}<span class="badge warn"><span class="dot"></span>Falta configurar la app</span>
-  {% else %}<span class="badge"><span class="dot"></span>Sin conectar</span>{% endif %}
+  {% if st == 'public' %}<span class="badge ok"><span class="dot"></span>{{ _("Available without login") }}</span>
+  {% elif st == 'healthy' %}<span class="badge ok"><span class="dot"></span>{{ _("Connected") }}</span>
+  {% elif st == 'needs_reauth' %}<span class="badge warn"><span class="dot"></span>{{ _("Reconnect") }}</span>
+  {% elif st == 'needs_app_credentials' %}<span class="badge warn"><span class="dot"></span>{{ _("App needs setup") }}</span>
+  {% else %}<span class="badge"><span class="dot"></span>{{ _("Not connected") }}</span>{% endif %}
 </div>
 
 <div class="cols">
@@ -23,23 +24,18 @@
     {% if integ.auth_type == 'app' %}
     <div class="panel" id="connect">
       {% if provider_ready %}
-      <h3>Lista para usar</h3>
-      <p class="muted">{{ integ.name }} usa las credenciales configuradas en
-        <a href="/settings/providers/{{ provider.id }}">Configuración → {{ provider.name }}</a>; no hay cuentas que conectar.
-        Hermes la puede usar directamente con <code>linkhub_execute</code>.</p>
+      <h3>{{ _("Ready to use") }}</h3>
+      <p class="muted">{{ _h('{app} uses the credentials configured in <a href="{url}">Settings → {provider}</a>; there are no accounts to connect. Hermes can use it directly with <code>linkhub_execute</code>.', app=integ.name, url='/settings/providers/' ~ provider.id, provider=provider.name) }}</p>
       {% else %}
-      <h3>Configurá {{ provider.name }}</h3>
-      <p class="muted">{{ integ.name }} no tiene inicio de sesión: se configura una vez con las credenciales de
-        {{ provider.name }} (por ejemplo, el token del bot o la API key).</p>
-      <p><a class="btn" href="/settings/providers/{{ provider.id }}">Configurar {{ provider.name }}</a></p>
+      <h3>{{ _("Set up {provider}", provider=provider.name) }}</h3>
+      <p class="muted">{{ _("{app} has no sign-in: it is configured once with the {provider} credentials (for example, the bot token or the API key).", app=integ.name, provider=provider.name) }}</p>
+      <p><a class="btn" href="/settings/providers/{{ provider.id }}">{{ _("Set up {provider}", provider=provider.name) }}</a></p>
       {% endif %}
     </div>
     {% elif integ.auth_type == 'none' %}
     <div class="panel">
-      <h3>Datos públicos: no hace falta conectar nada</h3>
-      <p class="muted">Hermes y los demás clientes MCP pueden usar este conector directamente con
-        <code>linkhub_execute</code> (integration_id <code>{{ integ.id }}</code>). Solo consulta información pública;
-        no usa ninguna cuenta tuya.</p>
+      <h3>{{ _("Public data: nothing to connect") }}</h3>
+      <p class="muted">{{ _h('Hermes and other MCP clients can use this connector directly with <code>linkhub_execute</code> (integration_id <code>{id}</code>). It only queries public information; it does not use any of your accounts.', id=integ.id) }}</p>
       {% if integ.setup_notes %}<p class="muted small">{{ integ.setup_notes }}</p>{% endif %}
     </div>
     {% else %}
@@ -47,22 +43,21 @@
       {% if provider_ready %}
       <div class="row between">
         <div>
-          <h3>{{ 'Agregar otra cuenta' if state.connected else 'Conectar tu cuenta' }}</h3>
-          <p class="muted small">Te lleva a {{ provider.name if provider else integ.name }} para iniciar sesión y autorizar el acceso. LinkHub nunca ve tu contraseña.
-            {% if via_composio %}<br>Se conecta <strong>por Composio</strong>: el token queda guardado en Composio, no en LinkHub.{% endif %}</p>
+          <h3>{{ _("Add another account") if state.connected else _("Connect your account") }}</h3>
+          <p class="muted small">{{ _("Takes you to {provider} to sign in and authorize access. LinkHub never sees your password.", provider=pname) }}
+            {% if via_composio %}<br>{{ _h("Connects <strong>through Composio</strong>: the token is stored in Composio, not in LinkHub.") }}{% endif %}</p>
         </div>
-        <a class="btn" href="/connect/{{ integ.id }}">Iniciar sesión con {{ provider.name if provider else integ.name }}</a>
+        <a class="btn" href="/connect/{{ integ.id }}">{{ _("Sign in with {provider}", provider=pname) }}</a>
       </div>
       {% else %}
       {% if not provider %}
-      <h3>Activá Composio</h3>
-      <p class="muted">Esta app se conecta a través de Composio. Configurá su API key para usarla.</p>
-      <p><a class="btn" href="/settings/providers/composio">Configurar Composio</a></p>
+      <h3>{{ _("Enable Composio") }}</h3>
+      <p class="muted">{{ _("This app connects through Composio. Set up its API key to use it.") }}</p>
+      <p><a class="btn" href="/settings/providers/composio">{{ _("Set up Composio") }}</a></p>
       {% else %}
-      <h3>Primero configurá la app de {{ provider.name }}</h3>
-      <p class="muted">LinkHub usa <strong>tu propia</strong> app OAuth de {{ provider.name }}. Se configura una sola vez y sirve
-        para todas las apps de {{ provider.name }}; después, conectar es solo iniciar sesión.</p>
-      <p><a class="btn" href="/connect/{{ integ.id }}">Configurar {{ provider.name }}</a></p>
+      <h3>{{ _("First set up the {provider} app", provider=provider.name) }}</h3>
+      <p class="muted">{{ _h("LinkHub uses <strong>your own</strong> {provider} OAuth app. You set it up once and it works for every {provider} app; after that, connecting is just signing in.", provider=provider.name) }}</p>
+      <p><a class="btn" href="/connect/{{ integ.id }}">{{ _("Set up {provider}", provider=provider.name) }}</a></p>
       {% endif %}
       {% endif %}
     </div>
@@ -70,69 +65,69 @@
 
     {% if state.last_oauth_event %}
     <div class="flash {{ 'ok' if state.last_oauth_event.kind == 'connected' else 'error' }}">
-      <div>Último intento de conexión · {{ state.last_oauth_event.at_utc }} UTC · <code>{{ state.last_oauth_event.kind }}</code><br>
+      <div>{{ _("Last connection attempt") }} · {{ state.last_oauth_event.at_utc }} UTC · <code>{{ state.last_oauth_event.kind }}</code><br>
       <span class="small">{{ state.last_oauth_event.message }}</span></div>
     </div>
     {% endif %}
 
     {% if integ.auth_type not in ('none', 'app') %}
-    <h2>Cuentas conectadas</h2>
+    <h2>{{ _("Connected accounts") }}</h2>
     <div class="panel flush">
       {% if connections %}
       <div class="table-scroll"><table>
-        <tr><th>Cuenta</th><th>Estado</th><th>Token vence</th><th></th></tr>
+        <tr><th>{{ _("Account") }}</th><th>{{ _("Status") }}</th><th>{{ _("Token expires") }}</th><th></th></tr>
         {% for c in connections %}
         {% set ex = (state.connections | selectattr('id', 'equalto', c.id) | first) %}
         <tr>
-          <td><strong>{{ c.label or 'Cuenta #' ~ c.id }}</strong>{% if c.is_default %} <span class="badge accent">Predeterminada</span>{% endif %}
+          <td><strong>{{ c.label or _('Account #{id}', id=c.id) }}</strong>{% if c.is_default %} <span class="badge accent">{{ _("Default") }}</span>{% endif %}
             <div class="muted small">connection_id {{ c.id }}</div></td>
           <td>{% if c.status == 'healthy' %}<span class="badge ok">OK</span>{% else %}<span class="badge warn">{{ c.status | replace('_', ' ') }}</span>{% endif %}
             {% if c.health_reason %}<div class="muted small">{{ c.health_reason }}</div>{% endif %}</td>
-          <td>{% if ex.token_expires_at %}{{ ex.token_expires_at }} UTC<div class="muted small">{{ ex.token_days_left }} días{% if ex.auto_refresh %} · se renueva solo{% endif %}</div>{% else %}<span class="muted">No vence</span>{% endif %}</td>
+          <td>{% if ex.token_expires_at %}{{ ex.token_expires_at }} UTC<div class="muted small">{{ _("{n} days", n=ex.token_days_left) }}{% if ex.auto_refresh %} · {{ _("renews automatically") }}{% endif %}</div>{% else %}<span class="muted">{{ _("Never expires") }}</span>{% endif %}</td>
           <td class="actions">
             {% if not c.is_default %}
             <form method="post" action="/connections/{{ c.id }}/default">
               <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="integration_id" value="{{ integ.id }}">
-              <button class="btn ghost sm" type="submit">Predeterminar</button>
+              <button class="btn ghost sm" type="submit">{{ _("Make default") }}</button>
             </form>
             {% endif %}
-            {% if c.status == 'needs_reauth' and integ.auth_type == 'oauth2' %}<a class="btn secondary sm" href="/connect/{{ integ.id }}">Reconectar</a>{% endif %}
-            <form method="post" action="/connections/{{ c.id }}/delete" data-confirm="¿Desconectar esta cuenta y borrar sus credenciales?">
+            {% if c.status == 'needs_reauth' and integ.auth_type == 'oauth2' %}<a class="btn secondary sm" href="/connect/{{ integ.id }}">{{ _("Reconnect") }}</a>{% endif %}
+            <form method="post" action="/connections/{{ c.id }}/delete" data-confirm="{{ _('Disconnect this account and delete its credentials?') }}">
               <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="integration_id" value="{{ integ.id }}">
-              <button class="btn danger sm" type="submit">Desconectar</button>
+              <button class="btn danger sm" type="submit">{{ _("Disconnect") }}</button>
             </form>
           </td>
         </tr>
         {% endfor %}
       </table></div>
       {% else %}
-      <p class="empty">Todavía no hay cuentas conectadas.</p>
+      <p class="empty">{{ _("No accounts connected yet.") }}</p>
       {% endif %}
     </div>
     {% endif %}
 
-    <h2>Acciones ({{ integ.actions | length }})</h2>
+    <h2>{{ _("Actions ({n})", n=integ.actions | length) }}</h2>
     <div class="panel">
       <ul class="action-list">
         {% for a in integ.actions.values() %}
         <li>
           <div class="row"><code>{{ a.id }}</code>
-            {% if a.side_effect == 'read' %}<span class="badge">lectura</span>{% elif a.side_effect == 'write' %}<span class="badge accent">escritura</span>{% else %}<span class="badge err">borrado</span>{% endif %}
+            {% if a.side_effect == 'read' %}<span class="badge">{{ _("read") }}</span>{% elif a.side_effect == 'write' %}<span class="badge accent">{{ _("write") }}</span>{% else %}<span class="badge err">{{ _("delete") }}</span>{% endif %}
           </div>
           <div class="muted small">{{ a.description }}</div>
         </li>
         {% endfor %}
       </ul>
-      <p class="muted small">Las escrituras y los borrados requieren <code>confirm=true</code>: el cliente MCP tiene que confirmar con vos antes.</p>
+      <p class="muted small">{{ _h("Writes and deletes require <code>confirm=true</code>: the MCP client has to check with you first.") }}</p>
     </div>
 
     {% if executions %}
-    <h2>Actividad reciente</h2>
+    <h2>{{ _("Recent activity") }}</h2>
     <div class="panel flush"><div class="table-scroll"><table>
       {% for e in executions %}
       <tr class="clickable" data-href="/logs/{{ e.execution_id }}">
         <td><code>{{ e.action_id }}</code></td>
-        <td>{% if e.status == 'succeeded' %}<span class="badge ok">OK</span>{% elif e.status == 'running' %}<span class="badge">en curso</span>{% else %}<span class="badge err">error</span>{% endif %}</td>
+        <td>{% if e.status == 'succeeded' %}<span class="badge ok">OK</span>{% elif e.status == 'running' %}<span class="badge">{{ _("running") }}</span>{% else %}<span class="badge err">{{ _("error") }}</span>{% endif %}</td>
         <td class="muted">{{ e.started_at | ago }}</td>
       </tr>
       {% endfor %}
@@ -142,21 +137,21 @@
 
   <aside class="side">
     <div class="panel">
-      <h3>Detalles</h3>
+      <h3>{{ _("Details") }}</h3>
       <dl class="kv">
         <dt>ID</dt><dd><code>{{ integ.id }}</code></dd>
-        <dt>Autenticación</dt><dd>{{ {'oauth2': 'Inicio de sesión (OAuth)', 'app': 'Credenciales de la plataforma', 'api_key': 'API key', 'none': 'Sin login'}[integ.auth_type] }}</dd>
-        {% if provider %}<dt>Configuración</dt><dd><a href="/settings/providers/{{ provider.id }}">{{ provider.name }}</a></dd>{% endif %}
+        <dt>{{ _("Authentication") }}</dt><dd>{{ {'oauth2': _('Sign-in (OAuth)'), 'app': _('Platform credentials'), 'api_key': _('API key'), 'none': _('No login')}[integ.auth_type] }}</dd>
+        {% if provider %}<dt>{{ _("Settings") }}</dt><dd><a href="/settings/providers/{{ provider.id }}">{{ provider.name }}</a></dd>{% endif %}
       </dl>
     </div>
     {% if scopes %}
     <div class="panel">
-      <h3>Permisos que pide</h3>
+      <h3>{{ _("Permissions requested") }}</h3>
       <div class="scopes">{% for s in scopes %}<code>{{ s }}</code>{% endfor %}</div>
     </div>
     {% endif %}
     {% if integ.setup_notes and integ.auth_type == 'oauth2' %}
-    <div class="panel"><h3>Notas</h3><p class="muted small">{{ integ.setup_notes }}</p></div>
+    <div class="panel"><h3>{{ _("Notes") }}</h3><p class="muted small">{{ integ.setup_notes }}</p></div>
     {% endif %}
   </aside>
 </div>

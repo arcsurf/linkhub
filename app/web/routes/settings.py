@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from ...core.config import provider_env_names
 from ...core.errors import HubError
+from ..i18n import N_
 from ..deps import flash, hub, render, require_admin, require_csrf, require_login
 
 router = APIRouter()
@@ -56,7 +57,7 @@ async def save_provider(request: Request, provider_id: str, csrf_token: str = Fo
         return Response("No existe ese proveedor", status_code=404)
     back = RedirectResponse(f"/settings/providers/{provider_id}", status_code=303)
     if h.apps.source(provider_id) == "env":
-        flash(request, "error", "Este proveedor está definido por variables de entorno en el servidor")
+        flash(request, "error", N_("This provider is defined by environment variables on the server"))
         return back
     form = await request.form()
     current = h.apps.fields(provider_id) or {}
@@ -77,11 +78,11 @@ async def save_provider(request: Request, provider_id: str, csrf_token: str = Fo
         if prov.uses_client_secret and not secret:
             missing.insert(1, prov.client_secret_label)
     if missing:
-        flash(request, "error", f"Faltan campos: {', '.join(missing)}")
+        flash(request, "error", N_("Missing fields: {fields}"), fields=", ".join(missing))
         return back
     h.apps.save(provider_id, client_id, secret if prov.uses_client_secret else "", extra)
-    done = "Ya podés usarla." if prov.kind == "app_key" else "Ya podés conectar cuentas."
-    flash(request, "ok", f"{prov.name} guardado (cifrado). {done}")
+    flash(request, "ok", N_("{provider} saved (encrypted). You can use it now.") if prov.kind == "app_key"
+          else N_("{provider} saved (encrypted). You can connect accounts now."), provider=prov.name)
     after = request.session.pop("after_provider", None)
     return RedirectResponse(after or f"/settings/providers/{provider_id}", status_code=303)
 
@@ -91,8 +92,7 @@ async def delete_provider(request: Request, provider_id: str, csrf_token: str = 
     require_csrf(request, csrf_token)
     require_admin(request)  # la configuración es de toda la plataforma
     if hub(request).apps.delete(provider_id):
-        flash(request, "ok", "Credenciales de la app borradas. Las cuentas ya conectadas siguen funcionando "
-                              "hasta que haya que renovar su token.")
+        flash(request, "ok", N_("App credentials deleted. Already-connected accounts keep working until their token has to be renewed."))
     return RedirectResponse("/settings", status_code=303)
 
 
@@ -105,9 +105,9 @@ async def test_provider(request: Request, provider_id: str, csrf_token: str = Fo
     if provider_id not in h.registry.providers:
         return Response("No existe ese proveedor", status_code=404)
     res = await h.oauth.run_check(provider_id)
-    msgs = {"ok": ("ok", "Prueba OK: la app OAuth responde bien"),
-            "warn": ("error", "Prueba con advertencias: revisá el detalle"),
-            "fail": ("error", "La prueba falló: revisá el detalle")}
+    msgs = {"ok": ("ok", N_("Test OK: the OAuth app responds correctly")),
+            "warn": ("error", N_("Test with warnings: check the details")),
+            "fail": ("error", N_("The test failed: check the details"))}
     flash(request, *msgs[res["status"]])
     return RedirectResponse(f"/settings/providers/{provider_id}#test", status_code=303)
 
@@ -135,9 +135,9 @@ async def set_mode(request: Request, provider_id: str, mode: str = Form("own"), 
     if not prov or not h.composio.supports(provider_id):
         return Response("Ese proveedor no admite Composio", status_code=404)
     if mode == "composio" and not h.composio.enabled():
-        flash(request, "error", "Primero configurá la API key de Composio (Configuración → Composio)")
+        flash(request, "error", N_("First set up the Composio API key (Settings → Composio)"))
         return RedirectResponse("/settings/providers/composio", status_code=303)
     h.composio.set_mode(provider_id, mode)
-    flash(request, "ok", f"{prov.name}: " + ("las cuentas nuevas se conectan por Composio" if mode == "composio"
-                                             else "las cuentas nuevas se conectan con tu propia app"))
+    flash(request, "ok", N_("{provider}: new accounts connect through Composio") if mode == "composio"
+          else N_("{provider}: new accounts connect with your own app"), provider=prov.name)
     return RedirectResponse(f"/settings/providers/{provider_id}", status_code=303)

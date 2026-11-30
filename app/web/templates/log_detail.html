@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Ejecución · LinkHub{% endblock %}
+{% block title %}{{ _("Execution") }} · LinkHub{% endblock %}
 {% block topbar %}
-<a class="crumb" href="/logs">Registros</a><span class="sep">/</span><span class="title"><code>{{ ex.execution_id[:8] }}</code></span>
+<a class="crumb" href="/logs">{{ _("Logs") }}</a><span class="sep">/</span><span class="title"><code>{{ ex.execution_id[:8] }}</code></span>
 {% endblock %}
 {% block content %}
 <div class="app-head">
   <img src="/icons/{{ ex.integration_id }}.svg" alt="">
   <div class="grow"><h1>{{ name }} · <code>{{ ex.action_id }}</code></h1>
     <div class="muted">{{ ex.started_at | ts }} UTC{% if ex.finished_at %} · {{ '%.2f' | format(ex.finished_at - ex.started_at) }} s{% endif %}</div></div>
-  {% if ex.status == 'succeeded' %}<span class="badge ok">OK</span>{% elif ex.status == 'running' %}<span class="badge">en curso</span>{% else %}<span class="badge err">error</span>{% endif %}
+  {% if ex.status == 'succeeded' %}<span class="badge ok">OK</span>{% elif ex.status == 'running' %}<span class="badge">{{ _("running") }}</span>{% else %}<span class="badge err">{{ _("error") }}</span>{% endif %}
 </div>
 <div class="panel">
   <dl class="kv">
@@ -17,8 +17,8 @@
     {% if ex.error %}<dt>Error</dt><dd>{{ ex.error }}</dd>{% endif %}
   </dl>
 </div>
-<h2>Entrada</h2>
+<h2>{{ _("Input") }}</h2>
 <pre>{{ input_json }}</pre>
-<h2>Resultado</h2>
+<h2>{{ _("Result") }}</h2>
 <pre>{{ output_json }}</pre>
 {% endblock %}
