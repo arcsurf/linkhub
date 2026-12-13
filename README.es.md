@@ -93,6 +93,25 @@ con API key ni con un dominio interno.
 Herramientas que ve el cliente (prefijo `linkhub_`): `list_integrations`, `search`, `get_integration`,
 `get_connection`, `connect_app`, `list_actions`, `get_action`, `execute` y `get_execution`.
 
+## API de servicio (LinkHub como backend)
+
+Otra aplicación (por ejemplo una plataforma de marketing) puede usar LinkHub como backend de integraciones con una
+API REST en `/api/service/v1`. Queda apagada si no se define `LINKHUB_SERVICE_KEY`.
+
+- **Autenticación**: `Authorization: Bearer <LINKHUB_SERVICE_KEY>`; el tenant va en `X-LinkHub-Tenant`. Cada usuario
+  (o cliente) de la app es un tenant de LinkHub: sus credenciales se cifran con su propia clave y nunca salen de
+  LinkHub (la API no devuelve tokens).
+- **Endpoints**: `POST /tenants`, `GET /integrations[?category=social]`, `GET /integrations/{id}`,
+  `GET /connections`, `DELETE /connections/{id}`, `POST /connections/{id}/default`, `POST /connect-links`,
+  `POST /execute`, `GET /executions/{id}`.
+- **Conectar una cuenta sin el panel de LinkHub**: `POST /connect-links` con `integration_id` y `return_url` devuelve
+  una URL firmada (vale 10 minutos). El navegador del usuario va ahí, LinkHub inicia el OAuth del proveedor (o de
+  Composio) y vuelve a `return_url?status=connected&integration_id=…&connection_id=…&account_label=…` o
+  `?status=error&code=…&message=…`. `return_url` tiene que empezar con un origen de `LINKHUB_SERVICE_RETURN_ORIGINS`.
+- **Ejecutar**: `POST /execute` recibe `integration_id`, `action_id`, `input`, `connection_id` e `idempotency_key`.
+  `confirm` vale `true` por defecto: la app cliente se encarga de obtener la confirmación del usuario (por ejemplo al
+  programar un post). Usá un `idempotency_key` estable por post y red para que un reintento nunca publique dos veces.
+
 ## Integraciones
 
 | Sección | App | Proveedor OAuth | Acciones |

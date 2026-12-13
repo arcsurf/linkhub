@@ -448,20 +448,23 @@ class Repository:
         }
 
     # ------------------------------------------------------------------ estados OAuth (anti-CSRF, un solo uso)
-    def new_oauth_state(self, tenant_id: str, integration: str, code_verifier: str | None = None) -> str:
+    def new_oauth_state(self, tenant_id: str, integration: str, code_verifier: str | None = None,
+                        return_to: str | None = None) -> str:
         state = secrets.token_urlsafe(24)
         now = time.time()
         with self.engine.begin() as c:
             c.execute(delete(oauth_states).where(oauth_states.c.created_at < now - STATE_TTL_SECONDS))
             c.execute(insert(oauth_states).values(state=state, tenant_id=tenant_id, integration=integration,
-                                                  code_verifier=code_verifier, created_at=now))
+                                                  code_verifier=code_verifier, created_at=now,
+                                                  return_to=return_to))
         return state
 
     def peek_oauth_state(self, state: str) -> dict[str, Any] | None:
         """Lee un state sin consumirlo (para saber a qué integración y tenant registrar un error)."""
         with self.engine.connect() as c:
             row = c.execute(select(oauth_states).where(oauth_states.c.state == state)).mappings().first()
-        return {"tenant_id": row["tenant_id"], "integration": row["integration"]} if row else None
+        return ({"tenant_id": row["tenant_id"], "integration": row["integration"], "return_to": row["return_to"]}
+                if row else None)
 
     def pop_oauth_state(self, state: str) -> dict[str, Any] | None:
         with self.engine.begin() as c:
@@ -474,7 +477,7 @@ class Repository:
         if row["created_at"] < time.time() - STATE_TTL_SECONDS:
             return None
         return {"tenant_id": row["tenant_id"], "integration": row["integration"],
-                "code_verifier": row["code_verifier"]}
+                "code_verifier": row["code_verifier"], "return_to": row["return_to"]}
 
     # ------------------------------------------------------------------ último evento OAuth (diagnóstico)
     def set_event(self, tenant_id: str, integration: str, kind: str, message: str) -> None:

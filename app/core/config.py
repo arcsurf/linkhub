@@ -42,6 +42,11 @@ class Settings:
     smtp_security: str = "starttls"   # starttls | ssl | none
     allow_signup: bool = False        # registro abierto: cualquiera crea su propio tenant desde /signup
     language: str = "en"              # idioma por defecto del panel (cada usuario lo cambia con el selector)
+    # API de servicio (/api/service/v1): la usa una app propia (p. ej. abcMarketing) como backend de integraciones.
+    # Sin service_key, la API queda desactivada.
+    service_key: str = ""
+    # Orígenes a los que puede volver un link de conexión de la API de servicio (p. ej. https://app.abc.com).
+    service_return_origins: tuple[str, ...] = ()
 
     @property
     def email_enabled(self) -> bool:
@@ -138,4 +143,6 @@ def load_settings() -> Settings:
         smtp_security=(os.environ.get("LINKHUB_SMTP_SECURITY", "starttls").strip().lower() or "starttls"),
         allow_signup=_bool(os.environ.get("LINKHUB_ALLOW_SIGNUP", ""), False),
         language=os.environ.get("LINKHUB_LANGUAGE", "en").strip().lower() or "en",
+        service_key=_secret("LINKHUB_SERVICE_KEY"),
+        service_return_origins=tuple(o.rstrip("/") for o in _csv(os.environ.get("LINKHUB_SERVICE_RETURN_ORIGINS", ""))),
     )
