@@ -24,6 +24,7 @@ from .mcp.server import build_mcp
 from .web.deps import Forbidden, LoginRequired
 from .web.routes import auth, connections, install, logs, public, settings as settings_routes, users
 from .web.routes import composio as composio_routes
+from .web.routes import service as service_routes
 from .web.security import SecurityHeadersMiddleware, TenantMiddleware
 
 log = logging.getLogger("linkhub")
@@ -87,7 +88,7 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
         return {"status": "ready"}
 
     app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "web" / "static")), name="static")
-    for module in (auth, connections, public, settings_routes, logs, install, users, composio_routes):
+    for module in (auth, connections, public, settings_routes, logs, install, users, composio_routes, service_routes):
         app.include_router(module.router)
 
     # El servidor MCP va al final: atiende /mcp.

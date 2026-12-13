@@ -85,6 +85,7 @@ oauth_states = Table(
     Column("integration", String(64), nullable=False),
     Column("code_verifier", String(200)),
     Column("created_at", Float, nullable=False),
+    Column("return_to", Text),        # API de servicio: URL de la app cliente a la que se vuelve tras conectar
 )
 
 executions = Table(

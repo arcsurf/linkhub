@@ -75,7 +75,7 @@ class OAuthService:
             params.update(code_challenge=challenge, code_challenge_method="S256")
         return f"{prov.authorize_url}?{urlencode(params)}"
 
-    def start_url(self, integ: Integration) -> str:
+    def start_url(self, integ: Integration, return_to: str | None = None) -> str:
         prov = self._provider(integ)
         tenant = current_tenant()
         app = self.apps.get(prov.id)
@@ -88,7 +88,7 @@ class OAuthService:
                 redirect_uri=self.callback_url(prov.id),
             )
         verifier, challenge = _pkce_pair() if prov.pkce else (None, None)
-        state = self.repo.new_oauth_state(tenant, integ.id, verifier)
+        state = self.repo.new_oauth_state(tenant, integ.id, verifier, return_to=return_to)
         return self._authorize_url(prov, app[0], state, self.registry.scopes_for(integ), challenge,
                                    integ.extra_authorize_params)
 
@@ -170,11 +170,11 @@ class OAuthService:
     def composio_callback_url(self, state: str) -> str:
         return f"{self.settings.base_url}/oauth/composio/callback?state={state}"
 
-    async def start_composio(self, integ: Integration) -> str:
+    async def start_composio(self, integ: Integration, return_to: str | None = None) -> str:
         """Link de conexión de Composio: el usuario inicia sesión con la app OAuth gestionada por Composio."""
         composio = self.connections.composio
         tenant = current_tenant()
-        state = self.repo.new_oauth_state(tenant, integ.id, None)
+        state = self.repo.new_oauth_state(tenant, integ.id, None, return_to=return_to)
         redirect, _account = await composio.start_link(integ, tenant, self.composio_callback_url(state))
         return redirect
 

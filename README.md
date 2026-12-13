@@ -89,6 +89,25 @@ copy-ready configuration for each one, with the URL and API key already filled i
 ChatGPT (connectors/Developer mode) and Claude.ai web connectors need a public URL with OAuth: they do not work with an
 API key or with an internal domain.
 
+## Service API (LinkHub as a backend)
+
+Another application (for example a marketing platform) can use LinkHub as its integrations backend through a
+REST API under `/api/service/v1`. It is off unless `LINKHUB_SERVICE_KEY` is set.
+
+- **Auth**: `Authorization: Bearer <LINKHUB_SERVICE_KEY>`; the tenant goes in `X-LinkHub-Tenant`. Each end user
+  (or customer) of the client app is a LinkHub tenant, so their credentials are encrypted with their own key and
+  never leave LinkHub: the API never returns tokens.
+- **Endpoints**: `POST /tenants`, `GET /integrations[?category=social]`, `GET /integrations/{id}`,
+  `GET /connections`, `DELETE /connections/{id}`, `POST /connections/{id}/default`, `POST /connect-links`,
+  `POST /execute`, `GET /executions/{id}`.
+- **Connecting an account without the LinkHub panel**: `POST /connect-links` with `integration_id` and
+  `return_url` returns a signed URL (valid 10 minutes). Send the user's browser there; LinkHub starts the provider's
+  OAuth (or Composio's) and then redirects to `return_url?status=connected&integration_id=…&connection_id=…&account_label=…`
+  or `?status=error&code=…&message=…`. `return_url` must start with one of `LINKHUB_SERVICE_RETURN_ORIGINS`.
+- **Execute**: `POST /execute` takes `integration_id`, `action_id`, `input`, `connection_id` and `idempotency_key`.
+  `confirm` defaults to `true`: the client app is responsible for getting the user's confirmation (for example
+  when they schedule a post). Use a stable `idempotency_key` per post and network so retries never publish twice.
+
 ## Integrations
 
 | Section | App | OAuth provider | Actions |

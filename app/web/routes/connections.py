@@ -11,6 +11,7 @@ from ...core.errors import HubError
 from ...core.tenancy import current_tenant
 from ..i18n import N_
 from ..deps import flash, hub, logged_in, render, require_csrf, require_login
+from .service import with_params
 
 router = APIRouter()
 
@@ -99,6 +100,9 @@ def _flash_connected(request: Request, res: dict, via_composio: bool = False) ->
 async def oauth_callback(request: Request, provider_id: str, code: str = "", state: str = "",
                          error: str = "", error_description: str = ""):
     h = hub(request)
+    service = h.repo.peek_oauth_state(state) if state else None
+    if service and service.get("return_to"):
+        return await _service_callback(request, provider_id, service, code, state, error, error_description)
     if not logged_in(request):
         saved = h.repo.peek_oauth_state(state) if state else None
         h.oauth.record_event((saved or {}).get("integration") or provider_id, "callback_without_session",
@@ -144,10 +148,45 @@ async def oauth_callback(request: Request, provider_id: str, code: str = "", sta
     return RedirectResponse(back, status_code=303)
 
 
+async def _service_callback(request: Request, provider_id: str, saved: dict, code: str, state: str,
+                            error: str, error_description: str) -> RedirectResponse:
+    """Conexión iniciada por la API de servicio: no usa la sesión del panel y vuelve a la app cliente."""
+    h = hub(request)
+    back = saved["return_to"]
+    integration_id = saved["integration"]
+    if error or not code:
+        h.repo.pop_oauth_state(state)
+        msg = f"Autorización cancelada o rechazada: {error} {error_description}".strip()
+        h.oauth.record_event(integration_id, "provider_error", msg, tenant_id=saved["tenant_id"])
+        return RedirectResponse(with_params(back, status="error", code=error or "cancelled", message=msg,
+                                            integration_id=integration_id), status_code=303)
+    try:
+        res = await h.oauth_callback(provider_id, code.split("#")[0], state)
+    except HubError as exc:
+        return RedirectResponse(with_params(back, status="error", code=exc.code, message=exc.message,
+                                            integration_id=integration_id), status_code=303)
+    return RedirectResponse(with_params(back, status="connected", integration_id=res["integration_id"],
+                                        connection_id=res["connection_id"], account_label=res["account_label"]),
+                            status_code=303)
+
+
 @router.get("/oauth/composio/callback")
 async def composio_callback(request: Request, state: str = "", status: str = "", connected_account_id: str = ""):
-    require_login(request)
     h = hub(request)
+    service = h.repo.peek_oauth_state(state) if state else None
+    if service and service.get("return_to"):
+        back = service["return_to"]
+        try:
+            if h.composio.enabled():
+                await h.composio_catalog.refresh()
+            res = await h.oauth.composio_callback(state, status, connected_account_id)
+        except HubError as exc:
+            return RedirectResponse(with_params(back, status="error", code=exc.code, message=exc.message,
+                                                integration_id=service["integration"]), status_code=303)
+        return RedirectResponse(with_params(back, status="connected", integration_id=res["integration_id"],
+                                            connection_id=res["connection_id"], account_label=res["account_label"]),
+                                status_code=303)
+    require_login(request)
     try:
         if h.composio.enabled():
             await h.composio_catalog.refresh()  # por si el servidor se reinició durante la conexión
